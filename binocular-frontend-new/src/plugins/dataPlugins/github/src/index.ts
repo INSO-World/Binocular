@@ -11,6 +11,7 @@ import Files from './collections/files.ts';
 import CommitByFile from './collections/commitsFiles';
 import AccountsIssues from './collections/accountsIssues';
 import Branches from './collections/branches';
+import Narratives from './collections/narratives.ts';
 
 class Github implements DataPlugin {
   public name = 'Github';
@@ -35,6 +36,7 @@ class Github implements DataPlugin {
   public commitByFile = CommitByFile;
   public accountsIssues = AccountsIssues;
   public branches = Branches;
+  public narratives = new Narratives(); // Not implemented
 
   constructor() {
     this.commits = new Commits('', '');

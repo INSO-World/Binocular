@@ -1192,6 +1192,34 @@ File indices are assigned in alphabetical order within each category.
 
 ---
 
+## U57 — `binocularBackend/narratives`
+**File**: `src/test/unit/plugins/dataPlugins/binocularBackend/narratives.test.ts`
+**Source**: `src/plugins/dataPlugins/binocularBackend/src/collections/narratives.ts`
+
+> The Apollo client created in `utils.ts` is replaced via `vi.mock`, so no backend is needed.
+
+| # | Description | Input | Expected |
+|---|---|---|---|
+| U57.1 | Queries the granularity and the period, with the inclusive end made exclusive | `getAll(from, to, 'WEEK')` | variables `{ granularity: 'WEEK', since: from, until: to + 1 ms }`; `fetchPolicy: 'no-cache'` |
+| U57.2 | Returns segments and events with the fields of the contract only | backend answer with `__typename` on every object | same values, no `__typename` |
+| U57.3 | Returns an empty array when the period has no events | backend answers `narrative: []` | `[]` |
+
+---
+
+## U58 — `mockData/narratives`
+**File**: `src/test/unit/plugins/dataPlugins/mockData/narratives.test.ts`
+**Source**: `src/plugins/dataPlugins/mockData/src/collections/narratives.ts`
+
+| # | Description | Input | Expected |
+|---|---|---|---|
+| U58.1 | Cuts the mocked history into gap-free months, including the empty July | year 2024, `'MONTH'` | segments June, July, August with 8, 0, 4 events; July says `No activity.` |
+| U58.2 | Derives key figures, actors and top module of a segment from its events | June segment | 3 commits, 2 issues opened, 1 closed, 1 build succeeded, 1 failed; actors most active first; top module `(root)` |
+| U58.3 | Cuts the mocked history into consecutive weeks starting on Monday | year 2024, `'WEEK'` | 11 segments from 2024-05-27, each 7 days, 12 events in total |
+| U58.4 | Only includes events inside the requested period | August 2024 | one segment with the four August events |
+| U58.5 | Returns an empty array for a period without events | year 2023 | `[]` |
+
+---
+
 ## Unit test file locations
 
 ```
@@ -1215,6 +1243,10 @@ src/test/unit/
 │       └── showVisualizationOverview.test.ts                           (U48)
 ├── plugins/
 │   ├── dataPlugins/
+│   │   ├── binocularBackend/
+│   │   │   └── narratives.test.ts                                      (U57)
+│   │   ├── mockData/
+│   │   │   └── narratives.test.ts                                      (U58)
 │   │   └── pouchDB/
 │   │       └── utils.test.ts                                           (U52)
 │   └── visualizationPlugins/

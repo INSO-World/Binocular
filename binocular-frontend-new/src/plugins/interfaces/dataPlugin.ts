@@ -11,6 +11,7 @@ import type { DataPluginBranches } from './dataPluginInterfaces/dataPluginBranch
 import type { DataPluginMergeRequests } from './dataPluginInterfaces/dataPluginMergeRequests.ts';
 import type { DataPluginAccountsIssues } from './dataPluginInterfaces/dataPluginAccountsIssues.ts';
 import type { DataPluginCommitsFiles } from './dataPluginInterfaces/dataPluginCommitsFiles.ts';
+import type { DataPluginNarratives } from './dataPluginInterfaces/dataPluginNarratives.ts';
 import type { MetadataType } from '../../types/data/MetadataType.ts';
 
 export interface DataPlugin {
@@ -28,6 +29,7 @@ export interface DataPlugin {
   files: DataPluginFiles;
   accountsIssues: DataPluginAccountsIssues;
   branches: DataPluginBranches;
+  narratives: DataPluginNarratives;
   capabilities: string[];
   experimental: boolean;
   requirements: { apiKey: boolean; endpoint: boolean; file: boolean; progressUpdate: boolean };

@@ -14,6 +14,7 @@ import Branches from './collections/branches.ts';
 import MergeRequests from './collections/mergeRequests.ts';
 import AccountsIssues from './collections/accounts-issues';
 import CommitsFiles from './collections/commitsFiles';
+import Narratives from './collections/narratives.ts';
 import type { MetadataType } from '../../../../types/data/MetadataType.ts';
 
 class PouchDb implements DataPlugin {
@@ -40,6 +41,7 @@ class PouchDb implements DataPlugin {
   public accountsIssues;
   public mergeRequests;
   public commitByFile;
+  public narratives;
 
   private readonly database;
 
@@ -57,6 +59,7 @@ class PouchDb implements DataPlugin {
     this.branches = new Branches(undefined);
     this.accountsIssues = new AccountsIssues(undefined);
     this.commitByFile = new CommitsFiles(); // not yet implemented
+    this.narratives = new Narratives(); // not implemented
   }
 
   public async init(

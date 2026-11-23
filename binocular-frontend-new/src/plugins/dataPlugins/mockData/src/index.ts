@@ -11,6 +11,7 @@ import Branches from './collections/branches.ts';
 import MergeRequests from './collections/mergeRequests.ts';
 import AccountsIssues from './collections/accounts-issues.ts';
 import CommitsFiles from './collections/commitsFiles.ts';
+import Narratives from './collections/narratives.ts';
 
 class MockData implements DataPlugin {
   public name = 'Mock Data';
@@ -35,6 +36,7 @@ class MockData implements DataPlugin {
   public mergeRequests;
   public notes;
   public commitByFile;
+  public narratives;
 
   constructor() {
     this.commits = new Commits();
@@ -49,6 +51,7 @@ class MockData implements DataPlugin {
     this.mergeRequests = new MergeRequests();
     this.notes = new Notes();
     this.accountsIssues = new AccountsIssues();
+    this.narratives = new Narratives();
   }
 
   public async init() {
