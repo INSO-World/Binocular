@@ -26,4 +26,5 @@ export enum VisualizationPluginMetadataCategory {
   Examples = 'Examples',
   Unknown = 'Unknown',
   Expertise = 'Expertise',
+  Narrative = 'Narrative',
 }

@@ -2501,6 +2501,22 @@ The timeSpent saga uses a bare `yield select()` — the store must use `reducer:
 
 ---
 
+## I22 — narrative/historyNarrative saga + MockData
+**File**: `src/test/integration/plugins/historyNarrativeSaga.test.ts`
+**Sources**: `src/plugins/visualizationPlugins/narrative/historyNarrative/src/`, `src/plugins/dataPlugins/mockData/src/`
+
+The saga reloads on `setQuery` (date range + granularity) and on `REFRESH`, both with `takeLatest`. A failed request is caught, so the saga keeps running.
+
+| # | Description | Input | Expected output |
+|---|---|---|---|
+| I22.1 | Fresh store has `dataState: EMPTY` and no segments | create store | `dataState === DataState.EMPTY`; `segments` is `[]` |
+| I22.2 | `setQuery` loads the monthly segments and reaches `COMPLETE` | dispatch `setQuery` with `'MONTH'` | segments June, July, August 2024 |
+| I22.3 | Changing the granularity reloads the segments by week | dispatch `setQuery` with `'WEEK'` | 11 segments, all `WEEK` |
+| I22.4 | `REFRESH` requests the narrative again with the current query | dispatch `REFRESH` | `narratives.getAll` called a second time with the same arguments |
+| I22.5 | A failing data connection ends in `FAILED` and a later query recovers | `getAll` rejects once | `dataState === DataState.FAILED`, then `COMPLETE` with 3 segments |
+
+---
+
 ## Integration test file locations
 
 ```
@@ -2528,5 +2544,6 @@ src/test/integration/
     ├── issuesSaga.test.ts                    (I18)
     ├── buildsSaga.test.ts                    (I19)
     ├── collaborationSaga.test.ts             (I20)
-    └── timeSpentSaga.test.ts                 (I21)
+    ├── timeSpentSaga.test.ts                 (I21)
+    └── historyNarrativeSaga.test.ts          (I22)
 ```
