@@ -4,6 +4,7 @@ import type { DataPluginNarrativeSegment } from '../../../../../interfaces/dataP
 import type { VisualizationPluginProperties } from '../../../../../interfaces/visualizationPluginInterfaces/visualizationPluginProperties.ts';
 import { DataState, type NarrativeState, setQuery } from '../reducer';
 import type { NarrativeSettings } from '../settings/settings.tsx';
+import { NarrativeTimeline } from './narrativeTimeline.tsx';
 
 const Chart = (props: VisualizationPluginProperties<NarrativeSettings, DataPluginNarrativeSegment>) => {
   /*
@@ -39,18 +40,7 @@ const Chart = (props: VisualizationPluginProperties<NarrativeSettings, DataPlugi
         )}
         {dataState === DataState.FAILED && <div>The narrative could not be loaded from this data connection!</div>}
         {dataState === DataState.COMPLETE &&
-          (segments.length > 0 ? (
-            // Placeholder until the timeline is built: one line per segment
-            <ol className={'w-full h-full overflow-y-auto p-2 text-xs'}>
-              {segments.map((segment) => (
-                <li key={segment.start}>
-                  <span className={'font-bold'}>{segment.start.substring(0, 10)}:</span> {segment.summary}
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <div>No Data matching the selected Parameters!</div>
-          ))}
+          (segments.length > 0 ? <NarrativeTimeline segments={segments} /> : <div>No Data matching the selected Parameters!</div>)}
       </div>
     </>
   );

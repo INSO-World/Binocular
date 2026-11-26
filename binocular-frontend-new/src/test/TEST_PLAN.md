@@ -1220,6 +1220,20 @@ File indices are assigned in alphabetical order within each category.
 
 ---
 
+## U59 — `narrative/historyNarrative/utilities`
+**File**: `src/test/unit/plugins/visualizationPlugins/narrative/historyNarrative/utilities.test.ts`
+**Source**: `src/plugins/visualizationPlugins/narrative/historyNarrative/src/utilities/utilities.ts`
+
+| # | Description | Input | Expected |
+|---|---|---|---|
+| U59.1 | Lists the key figures of a segment in a fixed order, one per event type | segment with counts 1 to 6 | `COMMIT` 1, `MERGE` 2, `ISSUE_OPENED` 3, `ISSUE_CLOSED` 4, `BUILD_SUCCEEDED` 5, `BUILD_FAILED` 6, each with label and color |
+| U59.2 | Finds the highest key figure over all segments | segments with 3 commits, 7 closed issues, nothing | `7`; `0` without events or segments |
+| U59.3 | Names a month segment by month and year | June 2024 | `June 2024` |
+| U59.4 | Names a week segment by its Monday and its Sunday, as the end is exclusive | week from 2024-06-03; week from 2024-12-30 | `3 Jun – 9 Jun 2024`; `30 Dec – 5 Jan 2025` |
+| U59.5 | Shows the three most active actors and how many more there are | 0, 2, 3 and 5 actors | `null`; `Alice, Bob`; `Alice, Bob, Carol`; `Alice, Bob, Carol +2` |
+
+---
+
 ## Unit test file locations
 
 ```
@@ -1290,6 +1304,9 @@ src/test/unit/
 │       │   │   └── levenshteinDistance.test.ts                         (U10)
 │       │   └── mergeRequests/
 │       │       └── dataConverter.test.ts                               (U34)
+│       ├── narrative/
+│       │   └── historyNarrative/
+│       │       └── utilities.test.ts                                   (U59)
 │       ├── ownership/
 │       │   └── codeOwnership/
 │       │       ├── cryptoUtils.test.ts                                 (U11)
@@ -2054,6 +2071,22 @@ All 11 child components mocked with `data-testid` stubs. No Redux required. Test
 
 ---
 
+## C41 — `NarrativeTimeline`
+**File**: `src/test/component/historyNarrative/narrativeTimeline.test.tsx`
+**Source**: `src/plugins/visualizationPlugins/narrative/historyNarrative/src/chart/narrativeTimeline.tsx`
+
+Dumb component, rendered with segments as props. No Redux required.
+
+| # | Description | Setup | Expected |
+|---|---|---|---|
+| C41.1 | Shows one card per segment in chronological order, named by its period | June, July, August 2024 | three `narrativeSegment` cards: `June 2024`, `July 2024`, `August 2024` |
+| C41.2 | Shows bars, summary, top module and most active actors of a segment with events | June with 4 commits and 2 opened issues | six bars, bar titles `4 commits` and `2 issues opened`, summary, `Top module: src`, `Most active: Alice, Bob` |
+| C41.3 | Scales the bars of all segments by the highest key figure of the timeline | June (4 commits, 2 issues opened), August (1 commit) | bar heights 48, 24 and 12; 0 for a key figure without events |
+| C41.4 | Keeps a segment without events as a muted card with its summary only | empty July | card muted, no bars, `No activity.`, no top module, no actors |
+| C41.5 | Explains the bar colors in a legend with all six event types | any segment | legend lists Commits, Merges, Issues opened, Issues closed, Builds succeeded, Builds failed |
+
+---
+
 ## Component test file locations
 
 ```
@@ -2071,6 +2104,8 @@ src/test/component/
 │   └── dataPluginQuickSelect.test.tsx                             (C1)
 ├── exportDialog/
 │   └── exportDialog.test.tsx                                      (C26)
+├── historyNarrative/
+│   └── narrativeTimeline.test.tsx                                 (C41)
 ├── informationDialog/
 │   └── informationDialog.test.tsx                                 (C13)
 ├── infoTooltip/
