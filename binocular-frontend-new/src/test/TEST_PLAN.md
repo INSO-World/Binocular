@@ -1231,6 +1231,10 @@ File indices are assigned in alphabetical order within each category.
 | U59.3 | Names a month segment by month and year | June 2024 | `June 2024` |
 | U59.4 | Names a week segment by its Monday and its Sunday, as the end is exclusive | week from 2024-06-03; week from 2024-12-30 | `3 Jun – 9 Jun 2024`; `30 Dec – 5 Jan 2025` |
 | U59.5 | Shows the three most active actors and how many more there are | 0, 2, 3 and 5 actors | `null`; `Alice, Bob`; `Alice, Bob, Carol`; `Alice, Bob, Carol +2` |
+| U59.6 | Shows the date and time of an event in UTC | `2024-06-05T08:00Z`; `2024-12-31T23:30Z` | `5 Jun 2024, 08:00`; `31 Dec 2024, 23:30` |
+| U59.7 | Names commits by their short hash, issues and builds by their number | `VCS:a1b2c3d4e5f6`, `ITS:12`, `CI:7`, `XYZ:1` | refs `a1b2c3d`, `#12`, `#7`; names `Commit a1b2c3d`, `Issue #12`, `Build #7`; unknown key unchanged |
+| U59.8 | Finds the segment to follow an entity into, preferring the selected one | issue in June and August, selected August / July / none; entity not in the narrative | August; June; June; `null` |
+| U59.9 | Tells whether an event is about an entity, and never about none | event about `ITS:1` | `true` for `ITS:1`; `false` for `ITS:2` and `null` |
 
 ---
 
@@ -2075,15 +2079,37 @@ All 11 child components mocked with `data-testid` stubs. No Redux required. Test
 **File**: `src/test/component/historyNarrative/narrativeTimeline.test.tsx`
 **Source**: `src/plugins/visualizationPlugins/narrative/historyNarrative/src/chart/narrativeTimeline.tsx`
 
-Dumb component, rendered with segments as props. No Redux required.
+Rendered with segments as props; the selected segment and the followed entity are local state. No Redux required.
 
 | # | Description | Setup | Expected |
 |---|---|---|---|
 | C41.1 | Shows one card per segment in chronological order, named by its period | June, July, August 2024 | three `narrativeSegment` cards: `June 2024`, `July 2024`, `August 2024` |
 | C41.2 | Shows bars, summary, top module and most active actors of a segment with events | June with 4 commits and 2 opened issues | six bars, bar titles `4 commits` and `2 issues opened`, summary, `Top module: src`, `Most active: Alice, Bob` |
-| C41.3 | Scales the bars of all segments by the highest key figure of the timeline | June (4 commits, 2 issues opened), August (1 commit) | bar heights 48, 24 and 12; 0 for a key figure without events |
+| C41.3 | Scales the bars of all segments by the square root of the highest key figure of the timeline | June (4 commits, 2 issues opened), August (1 commit) | bar heights 48, ≈33.94 (48 · √½) and 24 (48 · √¼); 0 for a key figure without events |
 | C41.4 | Keeps a segment without events as a muted card with its summary only | empty July | card muted, no bars, `No activity.`, no top module, no actors |
 | C41.5 | Explains the bar colors in a legend with all six event types | any segment | legend lists Commits, Merges, Issues opened, Issues closed, Builds succeeded, Builds failed |
+| C41.6 | Opens the details of a segment with events on click and closes them on a second click | click June twice | card pressed and details for June with 2 events; then no details, card not pressed |
+| C41.7 | Does not open details for a segment without events | click empty July | card is no button; no details |
+| C41.8 | Opens details with the keyboard and closes them with the close button | Enter on August; click `Close details` | details for August; then no details |
+| C41.9 | Follows a related entity into the segment that tells about it and highlights its events | August selected; click `Commit a1` | details for June; only the commit is focused |
+| C41.10 | Stays in the selected segment if it tells about the followed entity and outlines all segments that do | June selected; click `Issue #1` | details stay on June; June and August outlined, July not |
+| C41.11 | Closes the details when the reloaded narrative no longer has the selected segment | June selected; rerender with August only | no details |
+
+---
+
+## C42 — `SegmentDetails`
+**File**: `src/test/component/historyNarrative/segmentDetails.test.tsx`
+**Source**: `src/plugins/visualizationPlugins/narrative/historyNarrative/src/chart/segmentDetails.tsx`
+
+Dumb component, rendered with a segment, the keys known in the narrative and `vi.fn()` callbacks. No Redux required.
+
+| # | Description | Setup | Expected |
+|---|---|---|---|
+| C42.1 | Shows the period and summary of the segment and its events in chronological order | June with a commit and a failed build | heading `June 2024`, summary; commit `a1b2c3d`, `3 Jun 2024, 09:00`, `Alice · src, test`; build `Build failed #7` by `Unknown` |
+| C42.2 | Links the title to the event on its platform if there is a URL | commit with `webUrl`, build without | commit title is a link opening in a new tab; build title is plain text |
+| C42.3 | Lets only related entities that are part of the narrative be followed | commit related to `ITS:1` (known) and `CI:9` (unknown) | `Issue #1` button calls `onFollow('ITS:1')`; `Build #9` is no button and says `Not in the selected period`; build without relations shows none |
+| C42.4 | Highlights the events about the followed entity | `focusedEntityKey: 'CI:7'` | build focused, commit not |
+| C42.5 | Asks to be closed by the close button | click `Close details` | `onClose` called once |
 
 ---
 
@@ -2105,7 +2131,8 @@ src/test/component/
 ├── exportDialog/
 │   └── exportDialog.test.tsx                                      (C26)
 ├── historyNarrative/
-│   └── narrativeTimeline.test.tsx                                 (C41)
+│   ├── narrativeTimeline.test.tsx                                 (C41)
+│   └── segmentDetails.test.tsx                                    (C42)
 ├── informationDialog/
 │   └── informationDialog.test.tsx                                 (C13)
 ├── infoTooltip/

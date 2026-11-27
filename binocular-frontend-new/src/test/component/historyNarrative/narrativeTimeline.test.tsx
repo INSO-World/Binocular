@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import type {
   DataPluginNarrativeEvent,
@@ -7,18 +7,21 @@ import type {
 } from '../../../plugins/interfaces/dataPluginInterfaces/dataPluginNarratives.ts';
 import { NarrativeTimeline } from '../../../plugins/visualizationPlugins/narrative/historyNarrative/src/chart/narrativeTimeline.tsx';
 
-const commit: DataPluginNarrativeEvent = {
-  id: 'COMMIT:a1',
-  type: 'COMMIT',
-  source: 'VCS',
-  entityKey: 'VCS:a1',
-  timestamp: '2024-06-05T10:00:00.000Z',
-  title: 'Add parser',
-  actor: 'Alice',
-  modules: ['src'],
-  relatedEntityKeys: [],
-  webUrl: null,
-};
+function event(overrides: Partial<DataPluginNarrativeEvent>): DataPluginNarrativeEvent {
+  return {
+    id: 'COMMIT:a1',
+    type: 'COMMIT',
+    source: 'VCS',
+    entityKey: 'VCS:a1',
+    timestamp: '2024-06-05T10:00:00.000Z',
+    title: 'Add parser',
+    actor: 'Alice',
+    modules: ['src'],
+    relatedEntityKeys: [],
+    webUrl: null,
+    ...overrides,
+  };
+}
 
 function segment(overrides: Partial<DataPluginNarrativeSegment> = {}): DataPluginNarrativeSegment {
   return {
@@ -39,24 +42,48 @@ function segment(overrides: Partial<DataPluginNarrativeSegment> = {}): DataPlugi
   };
 }
 
+// Issue #1 is opened and fixed by commit a1 in June, and closed in August
+const issueOpened = event({
+  id: 'ISSUE_OPENED:1',
+  type: 'ISSUE_OPENED',
+  source: 'ITS',
+  entityKey: 'ITS:1',
+  timestamp: '2024-06-03T09:00:00.000Z',
+  title: 'Parser crashes',
+  relatedEntityKeys: ['VCS:a1'],
+});
+const commit = event({ relatedEntityKeys: ['ITS:1'] });
+const issueClosed = event({
+  id: 'ISSUE_CLOSED:1',
+  type: 'ISSUE_CLOSED',
+  source: 'ITS',
+  entityKey: 'ITS:1',
+  timestamp: '2024-08-02T09:00:00.000Z',
+  title: 'Parser crashes',
+  relatedEntityKeys: ['VCS:a1'],
+});
+
 const june = segment({
   summary: '4 commits by Alice and Bob, mostly in src.',
   topModule: 'src',
   actors: ['Alice', 'Bob'],
   commitCount: 4,
   issuesOpened: 2,
-  events: [commit],
+  events: [issueOpened, commit],
 });
 const july = segment({ start: '2024-07-01T00:00:00.000Z', end: '2024-08-01T00:00:00.000Z' });
 const august = segment({
   start: '2024-08-01T00:00:00.000Z',
   end: '2024-09-01T00:00:00.000Z',
-  summary: 'One commit.',
+  summary: 'One issue closed.',
   topModule: 'docs',
   actors: ['Bob'],
   commitCount: 1,
-  events: [commit],
+  events: [issueClosed],
 });
+
+const cardOf = (period: string) => screen.getAllByTestId('narrativeSegment').find((card) => card.firstChild?.textContent === period)!;
+const details = () => screen.queryByRole('region', { name: 'Segment details' });
 
 describe('NarrativeTimeline', () => {
   it('C41.1 shows one card per segment in chronological order, named by its period', () => {
@@ -78,13 +105,13 @@ describe('NarrativeTimeline', () => {
     expect(card).toHaveTextContent('Most active: Alice, Bob');
   });
 
-  it('C41.3 scales the bars of all segments by the highest key figure of the timeline', () => {
+  it('C41.3 scales the bars of all segments by the square root of the highest key figure of the timeline', () => {
     render(<NarrativeTimeline segments={[june, august]} />);
 
     const [juneBars, augustBars] = screen.getAllByRole('img', { name: 'Activity' }).map((svg) => svg.querySelectorAll('rect'));
     expect(juneBars[0].getAttribute('height')).toBe('48');
-    expect(juneBars[2].getAttribute('height')).toBe('24');
-    expect(augustBars[0].getAttribute('height')).toBe('12');
+    expect(Number(juneBars[2].getAttribute('height'))).toBeCloseTo(33.94, 2);
+    expect(augustBars[0].getAttribute('height')).toBe('24');
     expect(juneBars[1].getAttribute('height')).toBe('0');
   });
 
@@ -108,5 +135,71 @@ describe('NarrativeTimeline', () => {
         .getAllByRole('listitem')
         .map((item) => item.textContent),
     ).toEqual(['Commits', 'Merges', 'Issues opened', 'Issues closed', 'Builds succeeded', 'Builds failed']);
+  });
+
+  it('C41.6 opens the details of a segment with events on click and closes them on a second click', () => {
+    render(<NarrativeTimeline segments={[june, july, august]} />);
+    expect(details()).toBeNull();
+
+    fireEvent.click(cardOf('June 2024'));
+    expect(cardOf('June 2024')).toHaveAttribute('aria-pressed', 'true');
+    expect(within(details()!).getByRole('heading')).toHaveTextContent('June 2024');
+    expect(within(details()!).getAllByTestId('narrativeEvent')).toHaveLength(2);
+
+    fireEvent.click(cardOf('June 2024'));
+    expect(details()).toBeNull();
+    expect(cardOf('June 2024')).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('C41.7 does not open details for a segment without events', () => {
+    render(<NarrativeTimeline segments={[june, july, august]} />);
+
+    expect(cardOf('July 2024')).not.toHaveAttribute('role');
+    fireEvent.click(cardOf('July 2024'));
+    expect(details()).toBeNull();
+  });
+
+  it('C41.8 opens details with the keyboard and closes them with the close button', () => {
+    render(<NarrativeTimeline segments={[june, august]} />);
+
+    fireEvent.keyDown(cardOf('August 2024'), { key: 'Enter' });
+    expect(within(details()!).getByRole('heading')).toHaveTextContent('August 2024');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close details' }));
+    expect(details()).toBeNull();
+  });
+
+  it('C41.9 follows a related entity into the segment that tells about it and highlights its events', () => {
+    render(<NarrativeTimeline segments={[june, july, august]} />);
+    fireEvent.click(cardOf('August 2024'));
+
+    fireEvent.click(within(details()!).getByRole('button', { name: 'Commit a1' }));
+
+    expect(within(details()!).getByRole('heading')).toHaveTextContent('June 2024');
+    const focused = within(details()!)
+      .getAllByTestId('narrativeEvent')
+      .map((item) => item.getAttribute('data-focused'));
+    expect(focused).toEqual(['false', 'true']);
+  });
+
+  it('C41.10 stays in the selected segment if it tells about the followed entity and outlines all segments that do', () => {
+    render(<NarrativeTimeline segments={[june, july, august]} />);
+    fireEvent.click(cardOf('June 2024'));
+
+    fireEvent.click(within(details()!).getByRole('button', { name: 'Issue #1' }));
+
+    expect(within(details()!).getByRole('heading')).toHaveTextContent('June 2024');
+    expect(cardOf('June 2024').lastChild).toHaveClass('ring-2');
+    expect(cardOf('July 2024').lastChild).not.toHaveClass('ring-2');
+    expect(cardOf('August 2024').lastChild).toHaveClass('ring-2');
+  });
+
+  it('C41.11 closes the details when the reloaded narrative no longer has the selected segment', () => {
+    const { rerender } = render(<NarrativeTimeline segments={[june, august]} />);
+    fireEvent.click(cardOf('June 2024'));
+
+    rerender(<NarrativeTimeline segments={[august]} />);
+
+    expect(details()).toBeNull();
   });
 });

@@ -1,10 +1,18 @@
 import { describe, it, expect } from 'vitest';
 
-import type { DataPluginNarrativeSegment } from '../../../../../../plugins/interfaces/dataPluginInterfaces/dataPluginNarratives.ts';
+import type {
+  DataPluginNarrativeEvent,
+  DataPluginNarrativeSegment,
+} from '../../../../../../plugins/interfaces/dataPluginInterfaces/dataPluginNarratives.ts';
 import {
   activityOf,
+  findSegmentOf,
   formatActors,
+  formatEntityKey,
+  formatEntityRef,
+  formatEventTime,
   formatSegmentPeriod,
+  isAbout,
   maxActivity,
 } from '../../../../../../plugins/visualizationPlugins/narrative/historyNarrative/src/utilities/utilities.ts';
 
@@ -67,5 +75,42 @@ describe('historyNarrative utilities', () => {
     expect(formatActors(['Alice', 'Bob'])).toBe('Alice, Bob');
     expect(formatActors(['Alice', 'Bob', 'Carol'])).toBe('Alice, Bob, Carol');
     expect(formatActors(['Alice', 'Bob', 'Carol', 'Dave', 'Eve'])).toBe('Alice, Bob, Carol +2');
+  });
+
+  it('U59.6 shows the date and time of an event in UTC', () => {
+    expect(formatEventTime('2024-06-05T08:00:00.000Z')).toBe('5 Jun 2024, 08:00');
+    expect(formatEventTime('2024-12-31T23:30:00.000Z')).toBe('31 Dec 2024, 23:30');
+  });
+
+  it('U59.7 names commits by their short hash, issues and builds by their number', () => {
+    expect(formatEntityRef('VCS:a1b2c3d4e5f6')).toBe('a1b2c3d');
+    expect(formatEntityRef('ITS:12')).toBe('#12');
+    expect(formatEntityRef('CI:7')).toBe('#7');
+    expect(formatEntityKey('VCS:a1b2c3d4e5f6')).toBe('Commit a1b2c3d');
+    expect(formatEntityKey('ITS:12')).toBe('Issue #12');
+    expect(formatEntityKey('CI:7')).toBe('Build #7');
+    expect(formatEntityRef('XYZ:1')).toBe('XYZ:1');
+    expect(formatEntityKey('XYZ:1')).toBe('XYZ:1');
+  });
+
+  it('U59.8 finds the segment to follow an entity into, preferring the selected one', () => {
+    const about = (entityKey: string) => ({ entityKey }) as DataPluginNarrativeEvent;
+    const june = segment({ events: [about('ITS:1'), about('VCS:a1')] });
+    const july = segment({ start: '2024-07-01T00:00:00.000Z', events: [about('VCS:b2')] });
+    const august = segment({ start: '2024-08-01T00:00:00.000Z', events: [about('ITS:1')] });
+    const segments = [june, july, august];
+
+    expect(findSegmentOf(segments, 'ITS:1', august.start)).toBe(august.start);
+    expect(findSegmentOf(segments, 'ITS:1', july.start)).toBe(june.start);
+    expect(findSegmentOf(segments, 'ITS:1', null)).toBe(june.start);
+    expect(findSegmentOf(segments, 'CI:9', june.start)).toBeNull();
+  });
+
+  it('U59.9 tells whether an event is about an entity, and never about none', () => {
+    const event = { entityKey: 'ITS:1' } as DataPluginNarrativeEvent;
+
+    expect(isAbout(event, 'ITS:1')).toBe(true);
+    expect(isAbout(event, 'ITS:2')).toBe(false);
+    expect(isAbout(event, null)).toBe(false);
   });
 });

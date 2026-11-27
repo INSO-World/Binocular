@@ -12,6 +12,17 @@ export const Help = () => (
       The history is cut into consecutive segments. Every segment has a short summary that is written from the number of events in it. A
       segment without events is kept, so that quiet periods stay visible.
     </p>
+    <p>
+      The bars of all segments share one scale, so that segments can be compared. The scale grows with the square root of the number of
+      events, so that a few commits or issues stay visible next to hundreds of builds.
+    </p>
+
+    <h3>Details</h3>
+    <p>
+      Click a segment to see all of its events beside the timeline, click it again to close them. Every event lists the commits, issues and
+      builds it is related to. Clicking a related entity jumps to the segment that tells about it and highlights its events; segments
+      elsewhere on the timeline that also tell about it are outlined. Related entities outside the selected time frame cannot be followed.
+    </p>
 
     <h3>Parameters</h3>
     <div>
