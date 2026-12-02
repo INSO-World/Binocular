@@ -50,6 +50,7 @@ const issueOpened = event({
   entityKey: 'ITS:1',
   timestamp: '2024-06-03T09:00:00.000Z',
   title: 'Parser crashes',
+  actor: 'Bob',
   relatedEntityKeys: ['VCS:a1'],
 });
 const commit = event({ relatedEntityKeys: ['ITS:1'] });
@@ -82,6 +83,7 @@ const august = segment({
   events: [issueClosed],
 });
 
+const chooseBob = () => fireEvent.click(within(screen.getByRole('list', { name: 'Persons' })).getByLabelText(/Bob/));
 const cardOf = (period: string) => screen.getAllByTestId('narrativeSegment').find((card) => card.firstChild?.textContent === period)!;
 const details = () => screen.queryByRole('region', { name: 'Segment details' });
 
@@ -199,6 +201,55 @@ describe('NarrativeTimeline', () => {
     fireEvent.click(cardOf('June 2024'));
 
     rerender(<NarrativeTimeline segments={[august]} />);
+
+    expect(details()).toBeNull();
+  });
+
+  it('C41.12 narrows bars, actors and details to the chosen person and says how many events are shown', () => {
+    render(<NarrativeTimeline segments={[june, july, august]} />);
+
+    chooseBob();
+
+    const juneCard = cardOf('June 2024');
+    expect(within(juneCard).getByText('1 issues opened')).toBeInTheDocument();
+    expect(within(juneCard).getByText('0 commits')).toBeInTheDocument();
+    expect(juneCard).toHaveTextContent('Whole segment: 4 commits by Alice and Bob, mostly in src.');
+    expect(juneCard).toHaveTextContent('1 of 2 events shown.');
+    expect(juneCard).toHaveTextContent('Most active: Bob');
+    expect(juneCard).not.toHaveTextContent('Top module');
+
+    fireEvent.click(juneCard);
+    expect(within(details()!).getAllByTestId('narrativeEvent')).toHaveLength(1);
+    expect(details()).toHaveTextContent('1 of 2 events shown.');
+  });
+
+  it('C41.13 mutes segments without matching events, keeps quiet ones as they are, and shows all again on reset', () => {
+    render(<NarrativeTimeline segments={[june, july, august]} />);
+    chooseBob();
+
+    expect(cardOf('August 2024')).toHaveTextContent('No matching events.');
+    expect(cardOf('August 2024')).not.toHaveAttribute('role');
+    expect(cardOf('July 2024')).toHaveTextContent('No activity.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
+    expect(cardOf('August 2024')).toHaveTextContent('One issue closed.');
+    expect(screen.queryByText(/events shown/)).toBeNull();
+  });
+
+  it('C41.14 hides the events of a type switched off in the legend', () => {
+    render(<NarrativeTimeline segments={[june, july, august]} />);
+
+    fireEvent.click(within(screen.getByRole('list', { name: 'Legend' })).getByRole('button', { name: 'Issues closed' }));
+
+    expect(cardOf('August 2024')).toHaveTextContent('No matching events.');
+    expect(cardOf('June 2024')).toHaveTextContent('2 of 2 events shown.');
+  });
+
+  it('C41.15 closes the details when the filter removes all events of the selected segment', () => {
+    render(<NarrativeTimeline segments={[june, july, august]} />);
+    fireEvent.click(cardOf('August 2024'));
+
+    chooseBob();
 
     expect(details()).toBeNull();
   });

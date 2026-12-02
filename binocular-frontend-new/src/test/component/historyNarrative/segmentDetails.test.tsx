@@ -47,12 +47,13 @@ const june: DataPluginNarrativeSegment = {
   events: [commit, buildFailed],
 };
 
-function renderDetails(focusedEntityKey: string | null = null) {
+function renderDetails(focusedEntityKey: string | null = null, totalEventCount = 2) {
   const onFollow = vi.fn();
   const onClose = vi.fn();
   render(
     <SegmentDetails
       segment={june}
+      totalEventCount={totalEventCount}
       knownEntityKeys={new Set(['VCS:a1b2c3d4e5f6', 'CI:7', 'ITS:1'])}
       focusedEntityKey={focusedEntityKey}
       onFollow={onFollow}
@@ -87,14 +88,14 @@ describe('SegmentDetails', () => {
     expect(events[1]).toHaveTextContent('CI');
   });
 
-  it('C42.3 lets only related entities that are part of the narrative be followed', () => {
+  it('C42.3 lets only related entities that are part of the filtered narrative be followed', () => {
     const { events, onFollow } = renderDetails();
 
     fireEvent.click(within(events[0]).getByRole('button', { name: 'Issue #1' }));
     expect(onFollow).toHaveBeenCalledWith('ITS:1');
 
     expect(within(events[0]).queryByRole('button', { name: 'Build #9' })).toBeNull();
-    expect(within(events[0]).getByText('Build #9')).toHaveAttribute('title', 'Not in the selected period');
+    expect(within(events[0]).getByText('Build #9')).toHaveAttribute('title', 'Not in the selected period or filter');
     expect(events[1]).not.toHaveTextContent('Related');
   });
 
@@ -110,5 +111,15 @@ describe('SegmentDetails', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Close details' }));
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('C42.6 says how many events of the segment the filter shows, and nothing without filtered events', () => {
+    renderDetails(null, 7);
+    expect(screen.getByText('2 of 7 events shown.')).toBeInTheDocument();
+  });
+
+  it('C42.7 does not mention shown events if the filter hides none', () => {
+    renderDetails();
+    expect(screen.queryByText(/events shown/)).toBeNull();
   });
 });

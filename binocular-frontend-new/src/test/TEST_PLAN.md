@@ -1238,6 +1238,24 @@ File indices are assigned in alphabetical order within each category.
 
 ---
 
+## U60 — `narrative/historyNarrative/filter`
+**File**: `src/test/unit/plugins/visualizationPlugins/narrative/historyNarrative/filter.test.ts`
+**Source**: `src/plugins/visualizationPlugins/narrative/historyNarrative/src/utilities/filter.ts`
+
+| # | Description | Input | Expected |
+|---|---|---|---|
+| U60.1 | Is active as soon as it hides an event type, or chooses persons or modules | `noFilter`; without `MERGE`; person; module | `false`; then `true` each |
+| U60.2 | Lets an event pass if its type, actor and modules all match, any value within a dimension | commit by Alice in `src`, `docs` | passes no filter, `persons: [Bob, Alice]`, `modules: [docs]`; fails `types: [MERGE]`, `persons: [Bob]`, `modules: [test]`, Alice with `test` |
+| U60.3 | Never lets events without actor pass a person filter, nor events without modules a module filter | closed issue without actor and modules | passes no filter; fails person and module filter |
+| U60.4 | Returns the segments unchanged without an active filter | `noFilter` | same array instance |
+| U60.5 | Keeps only the matching events and derives the key figures from them, but keeps the summary | five events, person Alice | four events; counts 1, 1, 1, 0, 0, 1; summary and start unchanged |
+| U60.6 | Orders the actors by their events like the backend, alphabetically by code point on a tie | Alice twice, `bob`, `Carol`, one without actor | `Alice`, `Carol`, `bob` |
+| U60.7 | Takes the top module from commits and merges only, alphabetically on a tie, and none without them | commits and merge in `ui`/`src`, build in `docs` | `src`; `ui` on a tie with `src`; `null` for builds only |
+| U60.8 | Keeps a segment without matching events, with no actors and no top module | person Bob, only Alice's commit | no events, no actors, top module `null`, 0 commits |
+| U60.9 | Offers persons and modules alphabetically with their number of events, keeping chosen ones that are gone | two segments; chosen `Carol`, `ui` | `Alice` 2, `bob` 1 (+ `Carol` 0); `docs` 1, `src` 3, `ui` 0 |
+
+---
+
 ## Unit test file locations
 
 ```
@@ -1310,6 +1328,7 @@ src/test/unit/
 │       │       └── dataConverter.test.ts                               (U34)
 │       ├── narrative/
 │       │   └── historyNarrative/
+│       │       ├── filter.test.ts                                      (U60)
 │       │       └── utilities.test.ts                                   (U59)
 │       ├── ownership/
 │       │   └── codeOwnership/
@@ -2094,6 +2113,10 @@ Rendered with segments as props; the selected segment and the followed entity ar
 | C41.9 | Follows a related entity into the segment that tells about it and highlights its events | August selected; click `Commit a1` | details for June; only the commit is focused |
 | C41.10 | Stays in the selected segment if it tells about the followed entity and outlines all segments that do | June selected; click `Issue #1` | details stay on June; June and August outlined, July not |
 | C41.11 | Closes the details when the reloaded narrative no longer has the selected segment | June selected; rerender with August only | no details |
+| C41.12 | Narrows bars, actors and details to the chosen person and says how many events are shown | choose Bob in Persons | June: `1 issues opened`, `0 commits`, `Whole segment:` summary, `1 of 2 events shown.`, `Most active: Bob`, no top module; details list 1 event |
+| C41.13 | Mutes segments without matching events, keeps quiet ones as they are, and shows all again on reset | choose Bob; click `Reset filters` | August `No matching events.` and no button; July `No activity.`; after reset August summary again, no `events shown` |
+| C41.14 | Hides the events of a type switched off in the legend | click `Issues closed` in the legend | August `No matching events.`; June `2 of 2 events shown.` |
+| C41.15 | Closes the details when the filter removes all events of the selected segment | August selected; choose Bob | no details |
 
 ---
 
@@ -2101,15 +2124,34 @@ Rendered with segments as props; the selected segment and the followed entity ar
 **File**: `src/test/component/historyNarrative/segmentDetails.test.tsx`
 **Source**: `src/plugins/visualizationPlugins/narrative/historyNarrative/src/chart/segmentDetails.tsx`
 
-Dumb component, rendered with a segment, the keys known in the narrative and `vi.fn()` callbacks. No Redux required.
+Dumb component, rendered with a (filtered) segment, its event count without filter, the keys known in the narrative and `vi.fn()` callbacks. No Redux required.
 
 | # | Description | Setup | Expected |
 |---|---|---|---|
 | C42.1 | Shows the period and summary of the segment and its events in chronological order | June with a commit and a failed build | heading `June 2024`, summary; commit `a1b2c3d`, `3 Jun 2024, 09:00`, `Alice · src, test`; build `Build failed #7` by `Unknown` |
 | C42.2 | Links the title to the event on its platform if there is a URL | commit with `webUrl`, build without | commit title is a link opening in a new tab; build title is plain text |
-| C42.3 | Lets only related entities that are part of the narrative be followed | commit related to `ITS:1` (known) and `CI:9` (unknown) | `Issue #1` button calls `onFollow('ITS:1')`; `Build #9` is no button and says `Not in the selected period`; build without relations shows none |
+| C42.3 | Lets only related entities that are part of the filtered narrative be followed | commit related to `ITS:1` (known) and `CI:9` (unknown) | `Issue #1` button calls `onFollow('ITS:1')`; `Build #9` is no button and says `Not in the selected period or filter`; build without relations shows none |
 | C42.4 | Highlights the events about the followed entity | `focusedEntityKey: 'CI:7'` | build focused, commit not |
 | C42.5 | Asks to be closed by the close button | click `Close details` | `onClose` called once |
+| C42.6 | Says how many events of the segment the filter shows | 2 events shown, `totalEventCount: 7` | `2 of 7 events shown.` |
+| C42.7 | Does not mention shown events if the filter hides none | `totalEventCount: 2` | no `events shown` |
+
+---
+
+## C43 — `NarrativeFilterBar`
+**File**: `src/test/component/historyNarrative/narrativeFilterBar.test.tsx`
+**Source**: `src/plugins/visualizationPlugins/narrative/historyNarrative/src/chart/narrativeFilterBar.tsx`
+
+Dumb component, rendered with a filter, person and module options and a `vi.fn()` `onChange`. No Redux required; without DaisyUI CSS the dropdown lists are always in the DOM.
+
+| # | Description | Setup | Expected |
+|---|---|---|---|
+| C43.1 | Switches event types through the legend | merges hidden; click Commits, then Merges | Commits pressed, Merges not; `onChange` without `COMMIT`, then with `MERGE` again |
+| C43.2 | Lists persons and modules with their number of events | Alice 12, bob 3; two modules | person list `Alice12`, `bob3`; two module checkboxes |
+| C43.3 | Adds and removes persons and modules with their checkboxes | Alice chosen; click bob, Alice, docs | Alice checked; `onChange` with `[Alice, bob]`, `[]`, then module `docs` |
+| C43.4 | Shows how many persons and modules are chosen | two persons chosen | buttons `Persons (2)` and `Modules` |
+| C43.5 | Offers a reset only while a filter is active | `noFilter` | no `Reset filters` |
+| C43.6 | Resets all filters at once | types, person and module chosen; click `Reset filters` | `onChange(noFilter)` |
 
 ---
 
@@ -2131,6 +2173,7 @@ src/test/component/
 ├── exportDialog/
 │   └── exportDialog.test.tsx                                      (C26)
 ├── historyNarrative/
+│   ├── narrativeFilterBar.test.tsx                                (C43)
 │   ├── narrativeTimeline.test.tsx                                 (C41)
 │   └── segmentDetails.test.tsx                                    (C42)
 ├── informationDialog/

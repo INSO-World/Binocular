@@ -10,12 +10,15 @@ import {
 } from '../utilities/utilities.ts';
 
 /**
- * Drill-down into one segment: its summary and all of its events in chronological order.
- * Related commits, issues and builds that are part of the narrative can be followed, even into other segments.
+ * Drill-down into one segment: its summary and all of its events that pass the filter, in chronological order.
+ * Related commits, issues and builds that are part of the filtered narrative can be followed, even into other segments.
  * Events about the followed entity are highlighted.
  */
 export const SegmentDetails = (props: {
+  // the segment with the events that pass the filter
   segment: DataPluginNarrativeSegment;
+  // number of events of the segment without the filter
+  totalEventCount: number;
   // keys of all entities that have an event somewhere in the narrative
   knownEntityKeys: Set<string>;
   focusedEntityKey: string | null;
@@ -37,6 +40,11 @@ export const SegmentDetails = (props: {
         <div className={'flex-1'}>
           <h3 className={'font-bold'}>{formatSegmentPeriod(props.segment)}</h3>
           <p>{props.segment.summary}</p>
+          {props.segment.events.length < props.totalEventCount && (
+            <p className={'italic'}>
+              {props.segment.events.length} of {props.totalEventCount} events shown.
+            </p>
+          )}
         </div>
         <button className={'btn btn-ghost btn-xs'} onClick={props.onClose} aria-label={'Close details'}>
           ✕
@@ -83,8 +91,8 @@ export const SegmentDetails = (props: {
                         {formatEntityKey(entityKey)}
                       </button>
                     ) : (
-                      // Not part of the narrative, e.g. outside the selected period, so there is nothing to follow
-                      <span key={entityKey} className={'badge badge-ghost badge-sm'} title={'Not in the selected period'}>
+                      // Not part of the narrative, e.g. outside the selected period or filtered out, so there is nothing to follow
+                      <span key={entityKey} className={'badge badge-ghost badge-sm'} title={'Not in the selected period or filter'}>
                         {formatEntityKey(entityKey)}
                       </span>
                     ),

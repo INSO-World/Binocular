@@ -1,15 +1,9 @@
 import * as d3 from 'd3';
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import type { DataPluginNarrativeSegment } from '../../../../../interfaces/dataPluginInterfaces/dataPluginNarratives.ts';
-import {
-  activityOf,
-  eventTypeStyles,
-  findSegmentOf,
-  formatActors,
-  formatSegmentPeriod,
-  isAbout,
-  maxActivity,
-} from '../utilities/utilities.ts';
+import { applyFilter, isFilterActive, moduleOptions, type NarrativeFilter, noFilter, personOptions } from '../utilities/filter.ts';
+import { activityOf, findSegmentOf, formatActors, formatSegmentPeriod, isAbout, maxActivity } from '../utilities/utilities.ts';
+import { NarrativeFilterBar } from './narrativeFilterBar.tsx';
 import { SegmentDetails } from './segmentDetails.tsx';
 
 const barWidth = 14;
@@ -20,25 +14,29 @@ const barAreaHeight = 48;
  * Horizontal, scrollable timeline with one card per segment in chronological order.
  * Segments without events stay visible as narrow cards, so that quiet periods show up in the story.
  * Clicking a segment with events opens its details beside the timeline.
+ * The filters above the timeline narrow down the events by type, person and module.
  */
 export const NarrativeTimeline = (props: { segments: DataPluginNarrativeSegment[] }) => {
+  const [filter, setFilter] = useState<NarrativeFilter>(noFilter);
   const [selectedStart, setSelectedStart] = useState<string | null>(null);
   // Commit, issue or build followed from the details, its events are highlighted
   const [focusedEntityKey, setFocusedEntityKey] = useState<string | null>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
 
-  // A reload can cut the narrative differently, then the selection is gone with its segment
-  const selectedSegment = props.segments.find((segment) => segment.start === selectedStart && segment.events.length > 0);
-  const knownEntityKeys = useMemo(
-    () => new Set(props.segments.flatMap((segment) => segment.events.map((event) => event.entityKey))),
-    [props.segments],
-  );
+  // Same order and starts as props.segments, only with the events that pass the filter
+  const segments = useMemo(() => applyFilter(props.segments, filter), [props.segments, filter]);
+  const filterActive = isFilterActive(filter);
+
+  // A reload or a filter can remove all events of the selected segment, then the selection is gone
+  const selectedIndex = segments.findIndex((segment) => segment.start === selectedStart && segment.events.length > 0);
+  const selectedSegment = selectedIndex >= 0 ? segments[selectedIndex] : undefined;
+  const knownEntityKeys = useMemo(() => new Set(segments.flatMap((segment) => segment.events.map((event) => event.entityKey))), [segments]);
 
   // One scale for all segments, so that the bars can be compared across the timeline.
   // Square root, so that a few commits or issues stay visible next to hundreds of builds.
   const barHeight = d3
     .scaleSqrt()
-    .domain([0, Math.max(1, maxActivity(props.segments))])
+    .domain([0, Math.max(1, maxActivity(segments))])
     .range([0, barAreaHeight]);
 
   // Bring the selected segment into view, e.g. after following an entity into another segment
@@ -52,7 +50,7 @@ export const NarrativeTimeline = (props: { segments: DataPluginNarrativeSegment[
   };
 
   const follow = (entityKey: string) => {
-    const start = findSegmentOf(props.segments, entityKey, selectedSegment?.start ?? null);
+    const start = findSegmentOf(segments, entityKey, selectedSegment?.start ?? null);
     if (start !== null) {
       setSelectedStart(start);
       setFocusedEntityKey(entityKey);
@@ -61,21 +59,20 @@ export const NarrativeTimeline = (props: { segments: DataPluginNarrativeSegment[
 
   return (
     <div className={'w-full h-full flex flex-col text-xs'}>
-      <ul className={'flex flex-wrap gap-x-3 gap-y-1 px-2 pt-1'} aria-label={'Legend'}>
-        {Object.entries(eventTypeStyles).map(([type, style]) => (
-          <li key={type} className={'flex items-center gap-1'}>
-            <span className={'inline-block w-3 h-3 rounded-sm'} style={{ backgroundColor: style.color }} />
-            {style.label}
-          </li>
-        ))}
-      </ul>
+      <NarrativeFilterBar
+        filter={filter}
+        persons={personOptions(props.segments, filter.persons)}
+        modules={moduleOptions(props.segments, filter.modules)}
+        onChange={setFilter}
+      />
       <div className={'flex-1 min-h-0 flex'}>
         <div ref={scrollerRef} className={'flex-1 min-w-0 overflow-x-auto overflow-y-hidden'} data-testid={'narrativeTimelineScroller'}>
           <div className={'relative h-full min-w-max'}>
             {/* The time axis the segments sit on */}
             <div className={'absolute left-0 right-0 top-8 border-t-2 border-base-300'} />
             <ol className={'relative flex h-full gap-3 px-3 pt-2 pb-3'}>
-              {props.segments.map((segment) => {
+              {segments.map((segment, index) => {
+                const totalEventCount = props.segments[index].events.length;
                 const isEmpty = segment.events.length === 0;
                 const isSelected = segment.start === selectedSegment?.start;
                 const tellsAboutFocused = segment.events.some((event) => isAbout(event, focusedEntityKey));
@@ -125,7 +122,20 @@ export const NarrativeTimeline = (props: { segments: DataPluginNarrativeSegment[
                           ))}
                         </svg>
                       )}
-                      <p>{segment.summary}</p>
+                      {isEmpty && totalEventCount > 0 ? (
+                        <p>No matching events.</p>
+                      ) : filterActive && !isEmpty ? (
+                        <>
+                          <p>
+                            <span className={'font-bold'}>Whole segment:</span> {segment.summary}
+                          </p>
+                          <p className={'italic'}>
+                            {segment.events.length} of {totalEventCount} events shown.
+                          </p>
+                        </>
+                      ) : (
+                        <p>{segment.summary}</p>
+                      )}
                       {segment.topModule && (
                         <p>
                           <span className={'font-bold'}>Top module:</span> {segment.topModule}
@@ -146,6 +156,7 @@ export const NarrativeTimeline = (props: { segments: DataPluginNarrativeSegment[
         {selectedSegment && (
           <SegmentDetails
             segment={selectedSegment}
+            totalEventCount={props.segments[selectedIndex].events.length}
             knownEntityKeys={knownEntityKeys}
             focusedEntityKey={focusedEntityKey}
             onFollow={follow}

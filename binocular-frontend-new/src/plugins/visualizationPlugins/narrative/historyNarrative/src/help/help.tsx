@@ -24,6 +24,14 @@ export const Help = () => (
       elsewhere on the timeline that also tell about it are outlined. Related entities outside the selected time frame cannot be followed.
     </p>
 
+    <h3>Filters</h3>
+    <p>
+      Click an event type in the legend to hide or show its events. The Persons and Modules lists show only the events caused by the chosen
+      persons or touching the chosen modules; without a choice nothing is filtered. A person can appear under several names, e.g. with their
+      name in commits and their login in builds, so choose all of them. The bars, key figures, top module and most active persons follow the
+      filter, while the summary always describes the whole segment. Reset filters shows all events again.
+    </p>
+
     <h3>Parameters</h3>
     <div>
       <ul className={'list-disc ml-5'}>
