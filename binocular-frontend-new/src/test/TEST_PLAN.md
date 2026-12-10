@@ -1228,10 +1228,10 @@ File indices are assigned in alphabetical order within each category.
 |---|---|---|---|
 | U59.1 | Lists the key figures of a segment in a fixed order, one per event type | segment with counts 1 to 6 | `COMMIT` 1, `MERGE` 2, `ISSUE_OPENED` 3, `ISSUE_CLOSED` 4, `BUILD_SUCCEEDED` 5, `BUILD_FAILED` 6, each with label and color |
 | U59.2 | Finds the highest key figure over all segments | segments with 3 commits, 7 closed issues, nothing | `7`; `0` without events or segments |
-| U59.3 | Names a month segment by month and year | June 2024 | `June 2024` |
-| U59.4 | Names a week segment by its Monday and its Sunday, as the end is exclusive | week from 2024-06-03; week from 2024-12-30 | `3 Jun – 9 Jun 2024`; `30 Dec – 5 Jan 2025` |
+| U59.3 | Names a month segment by month and year | June 2024; September 2024 | `June 2024`; `September 2024` |
+| U59.4 | Names a week segment by its Monday and its Sunday, as the end is exclusive | week from 2024-06-03; week from 2024-12-30; week from 2024-09-30 | `3 Jun – 9 Jun 2024`; `30 Dec – 5 Jan 2025`; `30 Sep – 6 Oct 2024` (three letters, independent of the ICU version) |
 | U59.5 | Shows the three most active actors and how many more there are | 0, 2, 3 and 5 actors | `null`; `Alice, Bob`; `Alice, Bob, Carol`; `Alice, Bob, Carol +2` |
-| U59.6 | Shows the date and time of an event in UTC | `2024-06-05T08:00Z`; `2024-12-31T23:30Z` | `5 Jun 2024, 08:00`; `31 Dec 2024, 23:30` |
+| U59.6 | Shows the date and time of an event in UTC | `2024-06-05T08:00Z`; `2024-12-31T23:30Z`; `2024-09-01T07:05Z` | `5 Jun 2024, 08:00`; `31 Dec 2024, 23:30`; `1 Sep 2024, 07:05` |
 | U59.7 | Names commits by their short hash, issues and builds by their number | `VCS:a1b2c3d4e5f6`, `ITS:12`, `CI:7`, `XYZ:1` | refs `a1b2c3d`, `#12`, `#7`; names `Commit a1b2c3d`, `Issue #12`, `Build #7`; unknown key unchanged |
 | U59.8 | Finds the segment to follow an entity into, preferring the selected one | issue in June and August, selected August / July / none; entity not in the narrative | August; June; June; `null` |
 | U59.9 | Tells whether an event is about an entity, and never about none | event about `ITS:1` | `true` for `ITS:1`; `false` for `ITS:2` and `null` |
@@ -2098,7 +2098,7 @@ All 11 child components mocked with `data-testid` stubs. No Redux required. Test
 **File**: `src/test/component/historyNarrative/narrativeTimeline.test.tsx`
 **Source**: `src/plugins/visualizationPlugins/narrative/historyNarrative/src/chart/narrativeTimeline.tsx`
 
-Rendered with segments as props; the selected segment and the followed entity are local state. No Redux required.
+Rendered with segments as props; the selected segment and the followed entity are local state. The filter is passed in by the caller (`chart.tsx`), so C41.1–C41.15 render the timeline in a small wrapper that keeps the filter state like `chart.tsx` does. No Redux required.
 
 | # | Description | Setup | Expected |
 |---|---|---|---|
@@ -2117,6 +2117,7 @@ Rendered with segments as props; the selected segment and the followed entity ar
 | C41.13 | Mutes segments without matching events, keeps quiet ones as they are, and shows all again on reset | choose Bob; click `Reset filters` | August `No matching events.` and no button; July `No activity.`; after reset August summary again, no `events shown` |
 | C41.14 | Hides the events of a type switched off in the legend | click `Issues closed` in the legend | August `No matching events.`; June `2 of 2 events shown.` |
 | C41.15 | Closes the details when the filter removes all events of the selected segment | August selected; choose Bob | no details |
+| C41.16 | Shows the segments as filtered by the filter it is given and reports changes of it | filter with person Bob passed in; click `Reset filters` | June `1 of 2 events shown.`; `onFilterChange` called with no filter |
 
 ---
 

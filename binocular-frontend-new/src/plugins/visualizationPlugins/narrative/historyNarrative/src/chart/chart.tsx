@@ -1,9 +1,10 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import type { DataPluginNarrativeSegment } from '../../../../../interfaces/dataPluginInterfaces/dataPluginNarratives.ts';
 import type { VisualizationPluginProperties } from '../../../../../interfaces/visualizationPluginInterfaces/visualizationPluginProperties.ts';
 import { DataState, type NarrativeState, setQuery } from '../reducer';
 import type { NarrativeSettings } from '../settings/settings.tsx';
+import { type NarrativeFilter, noFilter } from '../utilities/filter.ts';
 import { NarrativeTimeline } from './narrativeTimeline.tsx';
 
 const Chart = (props: VisualizationPluginProperties<NarrativeSettings, DataPluginNarrativeSegment>) => {
@@ -18,6 +19,8 @@ const Chart = (props: VisualizationPluginProperties<NarrativeSettings, DataPlugi
   //Redux Global State
   const segments = useSelector<RootState, NarrativeState['segments']>((state) => state.plugin.segments);
   const dataState = useSelector<RootState, NarrativeState['dataState']>((state) => state.plugin.dataState);
+  // Kept here and not in the timeline, which is unmounted while the segments are reloaded
+  const [filter, setFilter] = useState<NarrativeFilter>(noFilter);
 
   //Set Global state when parameters or settings change. This will also conclude in a refresh of the data.
   useEffect(() => {
@@ -40,7 +43,11 @@ const Chart = (props: VisualizationPluginProperties<NarrativeSettings, DataPlugi
         )}
         {dataState === DataState.FAILED && <div>The narrative could not be loaded from this data connection!</div>}
         {dataState === DataState.COMPLETE &&
-          (segments.length > 0 ? <NarrativeTimeline segments={segments} /> : <div>No Data matching the selected Parameters!</div>)}
+          (segments.length > 0 ? (
+            <NarrativeTimeline segments={segments} filter={filter} onFilterChange={setFilter} />
+          ) : (
+            <div>No Data matching the selected Parameters!</div>
+          ))}
       </div>
     </>
   );

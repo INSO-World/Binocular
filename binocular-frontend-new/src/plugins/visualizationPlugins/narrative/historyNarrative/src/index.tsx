@@ -33,7 +33,8 @@ const HistoryNarrative: VisualizationPlugin<NarrativeSettings, DataPluginNarrati
     description: 'A timeline that tells the history of a project by correlating commits, issues and builds.',
     compatibility: {
       binocularBackend: true,
-      github: true,
+      // The GitHub data plugin has no narrative, only the Binocular backend composes one
+      github: false,
       githubAPI: false,
       gitlab: false,
       mockData: true,

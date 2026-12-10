@@ -60,6 +60,7 @@ describe('historyNarrative utilities', () => {
 
   it('U59.3 names a month segment by month and year', () => {
     expect(formatSegmentPeriod(segment())).toBe('June 2024');
+    expect(formatSegmentPeriod(segment({ start: '2024-09-01T00:00:00.000Z' }))).toBe('September 2024');
   });
 
   it('U59.4 names a week segment by its Monday and its Sunday, as the end is exclusive', () => {
@@ -68,6 +69,9 @@ describe('historyNarrative utilities', () => {
 
     expect(formatSegmentPeriod(week)).toBe('3 Jun – 9 Jun 2024');
     expect(formatSegmentPeriod(turnOfYear)).toBe('30 Dec – 5 Jan 2025');
+    expect(formatSegmentPeriod(segment({ granularity: 'WEEK', start: '2024-09-30T00:00:00.000Z', end: '2024-10-07T00:00:00.000Z' }))).toBe(
+      '30 Sep – 6 Oct 2024',
+    );
   });
 
   it('U59.5 shows the three most active actors and how many more there are', () => {
@@ -80,6 +84,7 @@ describe('historyNarrative utilities', () => {
   it('U59.6 shows the date and time of an event in UTC', () => {
     expect(formatEventTime('2024-06-05T08:00:00.000Z')).toBe('5 Jun 2024, 08:00');
     expect(formatEventTime('2024-12-31T23:30:00.000Z')).toBe('31 Dec 2024, 23:30');
+    expect(formatEventTime('2024-09-01T07:05:00.000Z')).toBe('1 Sep 2024, 07:05');
   });
 
   it('U59.7 names commits by their short hash, issues and builds by their number', () => {

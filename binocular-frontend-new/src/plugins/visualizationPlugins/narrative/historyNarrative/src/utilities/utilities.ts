@@ -54,6 +54,24 @@ export function maxActivity(segments: DataPluginNarrativeSegment[]): number {
   return Math.max(0, ...segments.flatMap((segment) => activityOf(segment).map((activity) => activity.count)));
 }
 
+// Month names written out instead of taken from toLocaleString, whose short names differ between ICU versions (`Sep`, `Sept`)
+const monthNames = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+const dayAndShortMonth = (date: Date) => `${date.getUTCDate()} ${monthNames[date.getUTCMonth()].substring(0, 3)}`;
+
 /**
  * Human-readable period of a segment, e.g. `June 2024` for a month or `3 Jun – 9 Jun 2024` for a week.
  * Segments are in UTC and their end is exclusive, so a week ends on the Sunday before `end`.
@@ -61,12 +79,10 @@ export function maxActivity(segments: DataPluginNarrativeSegment[]): number {
 export function formatSegmentPeriod(segment: DataPluginNarrativeSegment): string {
   const start = new Date(segment.start);
   if (segment.granularity === 'MONTH') {
-    return start.toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    return `${monthNames[start.getUTCMonth()]} ${start.getUTCFullYear()}`;
   }
   const lastDay = new Date(new Date(segment.end).getTime() - 1);
-  const startText = start.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-  const lastDayText = lastDay.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-  return `${startText} – ${lastDayText}`;
+  return `${dayAndShortMonth(start)} – ${dayAndShortMonth(lastDay)} ${lastDay.getUTCFullYear()}`;
 }
 
 /**
@@ -85,15 +101,9 @@ export function formatActors(actors: string[], shown = 3): string | null {
  * Date and time of an event in UTC, e.g. `5 Jun 2024, 08:00`.
  */
 export function formatEventTime(timestamp: string): string {
-  return new Date(timestamp).toLocaleString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-    timeZone: 'UTC',
-  });
+  const date = new Date(timestamp);
+  const twoDigits = (value: number) => String(value).padStart(2, '0');
+  return `${dayAndShortMonth(date)} ${date.getUTCFullYear()}, ${twoDigits(date.getUTCHours())}:${twoDigits(date.getUTCMinutes())}`;
 }
 
 /**

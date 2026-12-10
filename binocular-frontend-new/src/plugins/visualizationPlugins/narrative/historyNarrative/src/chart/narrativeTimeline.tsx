@@ -1,7 +1,7 @@
 import * as d3 from 'd3';
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import type { DataPluginNarrativeSegment } from '../../../../../interfaces/dataPluginInterfaces/dataPluginNarratives.ts';
-import { applyFilter, isFilterActive, moduleOptions, type NarrativeFilter, noFilter, personOptions } from '../utilities/filter.ts';
+import { applyFilter, isFilterActive, moduleOptions, type NarrativeFilter, personOptions } from '../utilities/filter.ts';
 import { activityOf, findSegmentOf, formatActors, formatSegmentPeriod, isAbout, maxActivity } from '../utilities/utilities.ts';
 import { NarrativeFilterBar } from './narrativeFilterBar.tsx';
 import { SegmentDetails } from './segmentDetails.tsx';
@@ -14,10 +14,15 @@ const barAreaHeight = 48;
  * Horizontal, scrollable timeline with one card per segment in chronological order.
  * Segments without events stay visible as narrow cards, so that quiet periods show up in the story.
  * Clicking a segment with events opens its details beside the timeline.
- * The filters above the timeline narrow down the events by type, person and module.
+ * The filters above the timeline narrow down the events by type, person and module. Their state is kept by the caller,
+ * so that it survives a reload of the segments, during which the timeline is not shown.
  */
-export const NarrativeTimeline = (props: { segments: DataPluginNarrativeSegment[] }) => {
-  const [filter, setFilter] = useState<NarrativeFilter>(noFilter);
+export const NarrativeTimeline = (props: {
+  segments: DataPluginNarrativeSegment[];
+  filter: NarrativeFilter;
+  onFilterChange: (filter: NarrativeFilter) => void;
+}) => {
+  const filter = props.filter;
   const [selectedStart, setSelectedStart] = useState<string | null>(null);
   // Commit, issue or build followed from the details, its events are highlighted
   const [focusedEntityKey, setFocusedEntityKey] = useState<string | null>(null);
@@ -63,7 +68,7 @@ export const NarrativeTimeline = (props: { segments: DataPluginNarrativeSegment[
         filter={filter}
         persons={personOptions(props.segments, filter.persons)}
         modules={moduleOptions(props.segments, filter.modules)}
-        onChange={setFilter}
+        onChange={props.onFilterChange}
       />
       <div className={'flex-1 min-h-0 flex'}>
         <div ref={scrollerRef} className={'flex-1 min-w-0 overflow-x-auto overflow-y-hidden'} data-testid={'narrativeTimelineScroller'}>

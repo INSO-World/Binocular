@@ -21,7 +21,8 @@ export const Help = () => (
     <p>
       Click a segment to see all of its events beside the timeline, click it again to close them. Every event lists the commits, issues and
       builds it is related to. Clicking a related entity jumps to the segment that tells about it and highlights its events; segments
-      elsewhere on the timeline that also tell about it are outlined. Related entities outside the selected time frame cannot be followed.
+      elsewhere on the timeline that also tell about it are outlined. Related entities outside the selected time frame or hidden by a filter
+      cannot be followed.
     </p>
 
     <h3>Filters</h3>

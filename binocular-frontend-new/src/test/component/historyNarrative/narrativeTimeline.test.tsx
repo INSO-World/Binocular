@@ -1,11 +1,19 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import type {
   DataPluginNarrativeEvent,
   DataPluginNarrativeSegment,
 } from '../../../plugins/interfaces/dataPluginInterfaces/dataPluginNarratives.ts';
+import { useState } from 'react';
 import { NarrativeTimeline } from '../../../plugins/visualizationPlugins/narrative/historyNarrative/src/chart/narrativeTimeline.tsx';
+import { noFilter } from '../../../plugins/visualizationPlugins/narrative/historyNarrative/src/utilities/filter.ts';
+
+// Keeps the filter state like chart.tsx does
+const Timeline = (props: { segments: DataPluginNarrativeSegment[] }) => {
+  const [filter, setFilter] = useState(noFilter);
+  return <NarrativeTimeline segments={props.segments} filter={filter} onFilterChange={setFilter} />;
+};
 
 function event(overrides: Partial<DataPluginNarrativeEvent>): DataPluginNarrativeEvent {
   return {
@@ -89,14 +97,14 @@ const details = () => screen.queryByRole('region', { name: 'Segment details' });
 
 describe('NarrativeTimeline', () => {
   it('C41.1 shows one card per segment in chronological order, named by its period', () => {
-    render(<NarrativeTimeline segments={[june, july, august]} />);
+    render(<Timeline segments={[june, july, august]} />);
 
     const cards = screen.getAllByTestId('narrativeSegment');
     expect(cards.map((card) => card.firstChild?.textContent)).toEqual(['June 2024', 'July 2024', 'August 2024']);
   });
 
   it('C41.2 shows bars, summary, top module and most active actors of a segment with events', () => {
-    render(<NarrativeTimeline segments={[june]} />);
+    render(<Timeline segments={[june]} />);
 
     const card = screen.getByTestId('narrativeSegment');
     expect(within(card).getByRole('img', { name: 'Activity' }).querySelectorAll('rect')).toHaveLength(6);
@@ -108,7 +116,7 @@ describe('NarrativeTimeline', () => {
   });
 
   it('C41.3 scales the bars of all segments by the square root of the highest key figure of the timeline', () => {
-    render(<NarrativeTimeline segments={[june, august]} />);
+    render(<Timeline segments={[june, august]} />);
 
     const [juneBars, augustBars] = screen.getAllByRole('img', { name: 'Activity' }).map((svg) => svg.querySelectorAll('rect'));
     expect(juneBars[0].getAttribute('height')).toBe('48');
@@ -118,7 +126,7 @@ describe('NarrativeTimeline', () => {
   });
 
   it('C41.4 keeps a segment without events as a muted card with its summary only', () => {
-    render(<NarrativeTimeline segments={[july]} />);
+    render(<Timeline segments={[july]} />);
 
     const card = screen.getByTestId('narrativeSegment');
     expect(card).toHaveClass('opacity-60');
@@ -129,7 +137,7 @@ describe('NarrativeTimeline', () => {
   });
 
   it('C41.5 explains the bar colors in a legend with all six event types', () => {
-    render(<NarrativeTimeline segments={[june]} />);
+    render(<Timeline segments={[june]} />);
 
     const legend = screen.getByRole('list', { name: 'Legend' });
     expect(
@@ -140,7 +148,7 @@ describe('NarrativeTimeline', () => {
   });
 
   it('C41.6 opens the details of a segment with events on click and closes them on a second click', () => {
-    render(<NarrativeTimeline segments={[june, july, august]} />);
+    render(<Timeline segments={[june, july, august]} />);
     expect(details()).toBeNull();
 
     fireEvent.click(cardOf('June 2024'));
@@ -154,7 +162,7 @@ describe('NarrativeTimeline', () => {
   });
 
   it('C41.7 does not open details for a segment without events', () => {
-    render(<NarrativeTimeline segments={[june, july, august]} />);
+    render(<Timeline segments={[june, july, august]} />);
 
     expect(cardOf('July 2024')).not.toHaveAttribute('role');
     fireEvent.click(cardOf('July 2024'));
@@ -162,7 +170,7 @@ describe('NarrativeTimeline', () => {
   });
 
   it('C41.8 opens details with the keyboard and closes them with the close button', () => {
-    render(<NarrativeTimeline segments={[june, august]} />);
+    render(<Timeline segments={[june, august]} />);
 
     fireEvent.keyDown(cardOf('August 2024'), { key: 'Enter' });
     expect(within(details()!).getByRole('heading')).toHaveTextContent('August 2024');
@@ -172,7 +180,7 @@ describe('NarrativeTimeline', () => {
   });
 
   it('C41.9 follows a related entity into the segment that tells about it and highlights its events', () => {
-    render(<NarrativeTimeline segments={[june, july, august]} />);
+    render(<Timeline segments={[june, july, august]} />);
     fireEvent.click(cardOf('August 2024'));
 
     fireEvent.click(within(details()!).getByRole('button', { name: 'Commit a1' }));
@@ -185,7 +193,7 @@ describe('NarrativeTimeline', () => {
   });
 
   it('C41.10 stays in the selected segment if it tells about the followed entity and outlines all segments that do', () => {
-    render(<NarrativeTimeline segments={[june, july, august]} />);
+    render(<Timeline segments={[june, july, august]} />);
     fireEvent.click(cardOf('June 2024'));
 
     fireEvent.click(within(details()!).getByRole('button', { name: 'Issue #1' }));
@@ -197,16 +205,16 @@ describe('NarrativeTimeline', () => {
   });
 
   it('C41.11 closes the details when the reloaded narrative no longer has the selected segment', () => {
-    const { rerender } = render(<NarrativeTimeline segments={[june, august]} />);
+    const { rerender } = render(<Timeline segments={[june, august]} />);
     fireEvent.click(cardOf('June 2024'));
 
-    rerender(<NarrativeTimeline segments={[august]} />);
+    rerender(<Timeline segments={[august]} />);
 
     expect(details()).toBeNull();
   });
 
   it('C41.12 narrows bars, actors and details to the chosen person and says how many events are shown', () => {
-    render(<NarrativeTimeline segments={[june, july, august]} />);
+    render(<Timeline segments={[june, july, august]} />);
 
     chooseBob();
 
@@ -224,7 +232,7 @@ describe('NarrativeTimeline', () => {
   });
 
   it('C41.13 mutes segments without matching events, keeps quiet ones as they are, and shows all again on reset', () => {
-    render(<NarrativeTimeline segments={[june, july, august]} />);
+    render(<Timeline segments={[june, july, august]} />);
     chooseBob();
 
     expect(cardOf('August 2024')).toHaveTextContent('No matching events.');
@@ -237,7 +245,7 @@ describe('NarrativeTimeline', () => {
   });
 
   it('C41.14 hides the events of a type switched off in the legend', () => {
-    render(<NarrativeTimeline segments={[june, july, august]} />);
+    render(<Timeline segments={[june, july, august]} />);
 
     fireEvent.click(within(screen.getByRole('list', { name: 'Legend' })).getByRole('button', { name: 'Issues closed' }));
 
@@ -246,11 +254,23 @@ describe('NarrativeTimeline', () => {
   });
 
   it('C41.15 closes the details when the filter removes all events of the selected segment', () => {
-    render(<NarrativeTimeline segments={[june, july, august]} />);
+    render(<Timeline segments={[june, july, august]} />);
     fireEvent.click(cardOf('August 2024'));
 
     chooseBob();
 
     expect(details()).toBeNull();
+  });
+
+  it('C41.16 shows the segments as filtered by the filter it is given and reports changes of it', () => {
+    const onFilterChange = vi.fn();
+    render(
+      <NarrativeTimeline segments={[june, july, august]} filter={{ ...noFilter, persons: ['Bob'] }} onFilterChange={onFilterChange} />,
+    );
+
+    expect(cardOf('June 2024')).toHaveTextContent('1 of 2 events shown.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
+    expect(onFilterChange).toHaveBeenCalledWith(noFilter);
   });
 });
