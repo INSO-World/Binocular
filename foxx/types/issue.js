@@ -4,10 +4,13 @@ const gql = require('graphql-sync');
 const arangodb = require('@arangodb');
 const db = arangodb.db;
 const aql = arangodb.aql;
-const issuesToStakeholders = db._collection('issues-stakeholders');
+const issuesToAccounts = db._collection('issues-accounts');
+const issuesToCommits = db._collection('issues-commits');
+const issuesToMilestones = db._collection('issues-milestones');
+const issuesToNotes = db._collection('issues-notes');
+const issuesToMergeRequests = db._collection('issues-mergeRequests');
 const paginated = require('./paginated.js');
 const Timestamp = require('./Timestamp.js');
-const Sort = require('./Sort');
 
 module.exports = new gql.GraphQLObjectType({
   name: 'Issue',
@@ -34,26 +37,6 @@ module.exports = new gql.GraphQLObjectType({
         type: gql.GraphQLString,
         description: 'The issue state',
       },
-      upvotes: {
-        type: gql.GraphQLInt,
-        description: 'Number of upvotes on this issue',
-      },
-      downvotes: {
-        type: gql.GraphQLInt,
-        description: 'Number of downvotes on this issue',
-      },
-      dueDate: {
-        type: gql.GraphQLString,
-        description: 'The due date of this issue',
-      },
-      confidential: {
-        type: gql.GraphQLBoolean,
-        description: 'Wether or not this issue is confidential',
-      },
-      weight: {
-        type: gql.GraphQLInt,
-        description: 'Weight of the issue',
-      },
       webUrl: {
         type: gql.GraphQLString,
         description: 'Web URL of the issue',
@@ -66,26 +49,68 @@ module.exports = new gql.GraphQLObjectType({
         type: Timestamp,
         description: 'Close date of the issue',
       },
-      creator: {
-        type: require('./stakeholder.js'),
-        description: 'The creator of this issue',
+      updatedAt: {
+        type: Timestamp,
+        description: 'Last Updated date of the issue',
+      },
+      labels: {
+        type: new gql.GraphQLList(gql.GraphQLString),
+        description: 'Labels attached to the issue',
+        resolve: (issue) => issue.labels || [],
+      },
+      author: {
+        type: require('./account.js'),
+        description: 'The github author of this issue',
         resolve(issue /*, args*/) {
           return db
             ._query(
               aql`
               FOR
-              stakeholder
+              account, edge
               IN
-              OUTBOUND ${issue} ${issuesToStakeholders}
-                RETURN stakeholder
+              OUTBOUND ${issue} ${issuesToAccounts}
+              FILTER edge.role == "author"
+              RETURN account
               `
             )
             .toArray()[0];
         },
       },
-      author: {
-        type: require('./gitHubUser.js'),
-        description: 'The github author of this issue',
+      assignee: {
+        type: require('./account.js'),
+        description: 'The assignee of this issue',
+        resolve(issue /*, args*/) {
+          return db
+            ._query(
+              aql`
+              FOR
+              account, edge
+              IN
+              OUTBOUND ${issue} ${issuesToAccounts}
+              FILTER edge.role == "assignee"
+              RETURN account
+              `
+            )
+            .toArray()[0];
+        },
+      },
+      assignees: {
+        type: new gql.GraphQLList(require('./account.js')),
+        description: 'All the assignees of this issue',
+        resolve(issue /*, args*/) {
+          return db
+            ._query(
+              aql`
+              FOR
+              account, edge
+              IN
+              OUTBOUND ${issue} ${issuesToAccounts}
+              FILTER edge.role == "assignees"
+              RETURN account
+              `
+            )
+            .toArray();
+        },
       },
       commits: paginated({
         type: require('./commit.js'),
@@ -96,12 +121,8 @@ module.exports = new gql.GraphQLObjectType({
         },
         query: (issue, args, limit) => {
           let query = aql`
-            FOR commit IN (
-              FOR mention IN ${issue.mentions || []}
-                FILTER mention.commit != NULL
-                RETURN DOCUMENT(CONCAT("commits/", mention.commit))
-            )
-            FILTER commit != NULL`;
+            FOR commit, edge IN
+            OUTBOUND ${issue} ${issuesToCommits}`;
 
           if (args.since !== undefined) {
             query = aql`${query} FILTER DATE_TIMESTAMP(commit.date) >= DATE_TIMESTAMP(${args.since})`;
@@ -115,11 +136,60 @@ module.exports = new gql.GraphQLObjectType({
           return query;
         },
       }),
-      mentions: {
-        type: new gql.GraphQLList(gql.GraphQLString),
-        description: 'The shas of all commits mentioning this issue',
-        resolve(issue) {
-          return (issue.mentions || []).map((m) => m.commit);
+      mergeRequests: paginated({
+        type: require('./mergeRequest.js'),
+        description: 'All merge requests mentioning this issue',
+        args: {
+          since: { type: Timestamp, required: false },
+          until: { type: Timestamp, required: false },
+        },
+        query: (issue, args, limit) => {
+          let query = aql`
+            FOR mergeRequest, edge IN
+            OUTBOUND ${issue} ${issuesToMergeRequests}`;
+
+          if (args.since !== undefined) {
+            query = aql`${query} FILTER DATE_TIMESTAMP(mergeRequest.createdAt) >= DATE_TIMESTAMP(${args.since})`;
+          }
+
+          if (args.until !== undefined) {
+            query = aql`${query} FILTER DATE_TIMESTAMP(mergeRequest.createdAt) <= DATE_TIMESTAMP(${args.until})`;
+          }
+
+          query = aql`${query} ${limit} RETURN mergeRequest`;
+          return query;
+        },
+      }),
+      milestone: {
+        type: require('./milestone.js'),
+        description: 'The milestone this issue belongs to',
+        resolve(issue /*, args*/) {
+          return db
+            ._query(
+              aql`
+              FOR
+              milestone, edge
+              IN
+              OUTBOUND ${issue} ${issuesToMilestones}
+              RETURN milestone
+              `
+            )
+            .toArray()[0];
+        },
+      },
+      notes: {
+        type: new gql.GraphQLList(require('./gitlabNote.js')),
+        description: 'Notes attached to the issue',
+        resolve(issue /*, args*/) {
+          return db
+            ._query(
+              aql`
+              FOR note, edge
+              IN outbound ${issue} ${issuesToNotes}
+              RETURN note
+              `
+            )
+            .toArray();
         },
       },
     };

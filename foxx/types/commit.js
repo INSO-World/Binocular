@@ -4,11 +4,12 @@ const gql = require('graphql-sync');
 const arangodb = require('@arangodb');
 const db = arangodb.db;
 const aql = arangodb.aql;
+const commitsToCommits = db._collection('commits-commits');
 const commitsToFiles = db._collection('commits-files');
-const builds = db._collection('builds');
-const commitsToStakeholders = db._collection('commits-stakeholders');
-const commitsToLanguages = db._collection('commits-languages');
+const commitsToFilesToUsers = db._collection('commits-files-users');
+const commitsToUsers = db._collection('commits-users');
 const CommitsToModules = db._collection('commits-modules');
+const commitsToBuilds = db._collection('commits-builds');
 const paginated = require('./paginated.js');
 const Timestamp = require('./Timestamp.js');
 
@@ -19,11 +20,10 @@ module.exports = new gql.GraphQLObjectType({
     return {
       sha: {
         type: new gql.GraphQLNonNull(gql.GraphQLString),
-        resolve: (e) => e._key,
       },
       shortSha: {
         type: new gql.GraphQLNonNull(gql.GraphQLString),
-        resolve: (e) => e._key.substring(0, 7),
+        resolve: (e) => e.sha.substring(0, 7),
       },
       message: {
         type: gql.GraphQLString,
@@ -37,18 +37,35 @@ module.exports = new gql.GraphQLObjectType({
       signature: {
         type: gql.GraphQLString,
         description: "The commit author's signature",
+        resolve(commit) {
+          return db
+            ._query(
+              aql`
+              FOR user, edge
+              IN OUTBOUND ${commit} ${commitsToUsers}
+              return user.gitSignature
+          `
+            )
+            .toArray()[0];
+        },
       },
       branch: {
         type: gql.GraphQLString,
         description: 'The commit branch',
       },
       parents: {
-        type: gql.GraphQLString,
+        type: new gql.GraphQLList(gql.GraphQLString),
         description: 'Parents of the commit',
-      },
-      history: {
-        type: gql.GraphQLString,
-        description: 'sha History of the commit',
+        resolve(commit) {
+          return db
+            ._query(
+              aql`
+            FOR c, edge
+            IN OUTBOUND ${commit} ${commitsToCommits}
+            RETURN c.sha`
+            )
+            .toArray();
+        },
       },
       date: {
         type: Timestamp,
@@ -64,16 +81,30 @@ module.exports = new gql.GraphQLObjectType({
       },
       files: paginated({
         type: require('./fileInCommit.js'),
+        args: {
+          path: { type: gql.GraphQLString }
+        },
         description: 'The files touched by this commit',
         query: (commit, args, limit) => aql`
           FOR file, edge
-            IN INBOUND ${commit} ${commitsToFiles}
+            IN OUTBOUND ${commit} ${commitsToFiles}
+            ${args.path ? aql`FILTER file.path == ${args.path}` : aql``}
+            let o = (
+              FOR user, conn
+                IN OUTBOUND edge ${commitsToFilesToUsers}
+                    RETURN {
+                      user: user.gitSignature,
+                      hunks: conn.hunks,
+                    }
+            )
             ${limit}
             RETURN {
-              file,
+              file: file,
               lineCount: edge.lineCount,
               stats: edge.stats,
-              hunks: edge.hunks
+              hunks: edge.hunks,
+              action: edge.action,
+              ownership: o,
             }`,
       }),
       file: {
@@ -90,7 +121,7 @@ module.exports = new gql.GraphQLObjectType({
             ._query(
               aql`
           FOR file, edge
-            IN INBOUND ${commit} ${commitsToFiles}
+            IN OUTBOUND ${commit} ${commitsToFiles}
             FILTER file.path == ${args.path}
             RETURN {
               file,
@@ -101,18 +132,18 @@ module.exports = new gql.GraphQLObjectType({
             .toArray()[0];
         },
       },
-      stakeholder: {
-        type: require('./stakeholder.js'),
+      user: {
+        type: require('./user.js'),
         description: 'The author of this commit',
         resolve(commit /*, args*/) {
           return db
             ._query(
               aql`
             FOR
-            stakeholder
+            user
             IN
-            INBOUND ${commit} ${commitsToStakeholders}
-              RETURN stakeholder
+            OUTBOUND ${commit} ${commitsToUsers}
+              RETURN user
           `
             )
             .toArray()[0];
@@ -125,32 +156,19 @@ module.exports = new gql.GraphQLObjectType({
           return db
             ._query(
               aql`
-              FOR build
-              IN ${builds}
-              FILTER build.sha == ${commit.sha}
-                RETURN build`
+              FOR build, edge
+              IN OUTBOUND ${commit} ${commitsToBuilds}
+              RETURN build`
             )
             .toArray();
         },
       },
-      languages: paginated({
-        type: require('./languageInCommit'),
-        description: 'languages modified in the particular commit',
-        query: (commit, args, limit) => aql`
-          FOR language, edge
-            IN INBOUND ${commit} ${commitsToLanguages}
-            ${limit}
-            RETURN {
-              language,
-              stats: edge.stats
-            }`,
-      }),
       modules: paginated({
         type: require('./moduleInCommit'),
         description: 'modules modified in the particular commit',
         query: (commit, args, limit) => aql`
           FOR module, edge
-            IN INBOUND ${commit} ${CommitsToModules}
+            IN OUTBOUND ${commit} ${CommitsToModules}
             ${limit}
             RETURN {
               module,

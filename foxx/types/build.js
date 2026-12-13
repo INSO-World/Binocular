@@ -6,6 +6,7 @@ const db = arangodb.db;
 const aql = arangodb.aql;
 const Timestamp = require('./Timestamp.js');
 const commits = db._collection('commits');
+const commitsToBuilds = db._collection('commits-builds');
 
 const BuildStatus = new gql.GraphQLEnumType({
   name: 'BuildStatus',
@@ -20,6 +21,18 @@ const BuildStatus = new gql.GraphQLEnumType({
     created: {},
     started: {},
     queued: {},
+    startup_failure: {},
+  },
+});
+
+// If AQL query fails, a missing job status enum could be the reason. No information found of existing types.
+const JobStatus = new gql.GraphQLEnumType({
+  name: 'JobStatus',
+  values: {
+    failed: {},
+    success: {},
+    cancelled: {},
+    skipped: {},
   },
 });
 
@@ -29,14 +42,15 @@ const Job = new gql.GraphQLObjectType({
   fields() {
     return {
       id: {
-        type: new gql.GraphQLNonNull(gql.GraphQLInt),
+        //TODO: GraphQLInt only supports 32bit values. Float can handle 52 bits. Is there a cleaner way to fix this?
+        type: new gql.GraphQLNonNull(gql.GraphQLFloat),
       },
       name: {
         type: gql.GraphQLString,
         description: 'Job name',
       },
       status: {
-        type: BuildStatus,
+        type: JobStatus,
         description: 'Status of the build',
       },
       stage: {
@@ -68,14 +82,8 @@ module.exports = new gql.GraphQLObjectType({
         type: new gql.GraphQLNonNull(gql.GraphQLString),
         resolve: (e) => e._key,
       },
-      sha: {
-        type: gql.GraphQLString,
-        description: 'Sha of the commit that triggered the build',
-      },
+      //TODO is this necessary?
       beforeSha: {
-        type: gql.GraphQLString,
-      },
-      ref: {
         type: gql.GraphQLString,
       },
       status: {
@@ -93,6 +101,10 @@ module.exports = new gql.GraphQLObjectType({
       webUrl: {
         type: gql.GraphQLString,
         description: 'Web-url of this build',
+      },
+      tag: {
+        type: gql.GraphQLString,
+        description: 'Tag of this build',
       },
       createdAt: {
         type: Timestamp,
@@ -155,8 +167,8 @@ module.exports = new gql.GraphQLObjectType({
           return db
             ._query(
               aql`
-            FOR commit IN ${commits}
-              FILTER commit.sha == ${build.sha}
+              FOR commit, edge
+              IN INBOUND ${build} ${commitsToBuilds}
               RETURN commit`
             )
             .toArray()[0];

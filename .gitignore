@@ -2,7 +2,6 @@
 /dist
 .binocular
 .binocularrc
-db/
 *.log
 coverage/
 .whalify/
@@ -12,6 +11,10 @@ coverage/
 out
 pkg
 .grandle
-/ui/db_export
 /.devcontainer
 .DS_Store
+*.tsbuildinfo
+docker/arangodb/data
+!docker/arangodb/data/.gitkeep
+/binocular-frontend-new/playwright-report/*
+/binocular-frontend-new/test-results/*
