@@ -39,7 +39,7 @@ export default class Sunburst extends React.Component {
       }
     }
     this.settings.contributionVisibilityDuration = 10;
-    this.settings.msBetweenIterations = 500;
+    this.settings.msBetweenIterations = this.props.animationDuration ?? 500;
     this.settings.variant = 'sunburst'; // 'sunburst' | 'sunrise' | 'sundown'
 
     this.settings.fullAngle = this.settings.variant === 'sunburst' ? 2 * Math.PI : Math.PI;

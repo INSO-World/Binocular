@@ -2,6 +2,7 @@
 
 import React from 'react';
 
+import Icon from '../../../components/icon';
 import styles from '../styles.scss';
 
 export default class CommitSlider extends React.Component {
@@ -9,19 +10,36 @@ export default class CommitSlider extends React.Component {
     super(props);
   }
 
-  componentDidUpdate() {
-  }
-
   changeCommit(commit) {
-    this.props.onSelectedCommitChange(commit)
+    this.props.onSelectedCommitChange(Number.parseInt(commit));
   }
 
   render() {
+    const commits = this.props.commits;
+    const selectedCommit = this.props.selectedCommit;
     return (
       <div className={styles.commitSlider}>
-        <label htmlFor="commits">Commits:</label>
-        <input id="commits" type="range" min="0" max={this.props.commits.length} onChange={(e) => this.changeCommit(e.target.value)}></input>
-        <span>{this.props.commits.length > this.props.selectedCommit ? this.props.commits[this.props.selectedCommit].message : ''}</span>
+        <label htmlFor="commits">
+          Commits: {commits.length > 0 ? `${selectedCommit + 1} / ${commits.length}` : ''}
+        </label>
+        <div className={styles.sliderRow}>
+          <button
+            className="button is-small"
+            title={this.props.playing ? 'Pause' : 'Play'}
+            disabled={commits.length === 0}
+            onClick={() => this.props.onTogglePlay()}>
+            {/* key forces a remount: Font Awesome replaces the <i> with an SVG, so a class change alone would not update it */}
+            <Icon key={this.props.playing ? 'pause' : 'play'} name={this.props.playing ? 'pause' : 'play'} />
+          </button>
+          <input
+            id="commits"
+            type="range"
+            min="0"
+            max={Math.max(0, commits.length - 1)}
+            value={selectedCommit}
+            onChange={(e) => this.changeCommit(e.target.value)}></input>
+        </div>
+        <span>{commits.length > selectedCommit ? commits[selectedCommit].message : ''}</span>
       </div>
     );
   }

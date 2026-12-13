@@ -11,3 +11,13 @@
   flex-direction: column;
   width: 100%;
 }
+
+.sliderRow {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+
+  input {
+    flex: 1;
+  }
+}
