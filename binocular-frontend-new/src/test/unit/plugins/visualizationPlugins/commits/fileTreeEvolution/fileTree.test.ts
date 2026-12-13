@@ -1,0 +1,168 @@
+import { describe, it, expect } from 'vitest';
+import { applyCommit } from '../../../../../../plugins/visualizationPlugins/commits/fileTreeEvolution/src/utilities/fileTree';
+
+const ALICE = 1;
+const BOB = 2;
+
+interface TreeNode {
+  name?: string;
+  fullPath?: string;
+  size?: number;
+  contributor?: number;
+  changeIteration?: number;
+  children?: TreeNode[];
+}
+
+/** Creates a commit from the changed paths and their line count after the commit (0 = deleted). */
+function commit(lineCounts: Record<string, number>) {
+  return {
+    files: {
+      data: Object.entries(lineCounts).map(([path, lineCount]) => ({ file: { path }, lineCount })),
+    },
+  };
+}
+
+function findNode(tree: TreeNode, path: string): TreeNode | undefined {
+  let node: TreeNode | undefined = tree;
+  for (const name of path.split('/')) {
+    node = node?.children?.find((child) => child.name === name);
+  }
+  return node;
+}
+
+function childNames(node: TreeNode | undefined) {
+  return node?.children?.map((child) => child.name);
+}
+
+describe('applyCommit', () => {
+  describe('new files and folders', () => {
+    it('creates a node for every folder on the path and for the file', () => {
+      const tree = applyCommit({}, commit({ 'src/chart/chart.ts': 10 }), 0, ALICE);
+
+      expect(childNames(tree)).toEqual(['src']);
+      expect(findNode(tree, 'src')).toMatchObject({ name: 'src', fullPath: 'src', parentPaths: [] });
+      expect(findNode(tree, 'src/chart')).toMatchObject({ name: 'chart', fullPath: 'src/chart', parentPaths: ['src'] });
+      expect(findNode(tree, 'src/chart/chart.ts')).toMatchObject({
+        name: 'chart.ts',
+        fullPath: 'src/chart/chart.ts',
+        // closest folder first: the chart searches for the position of a new arc in this order
+        parentPaths: ['src/chart', 'src'],
+        size: 10,
+      });
+    });
+
+    it('sets a size on files only', () => {
+      const tree = applyCommit({}, commit({ 'src/a.ts': 10 }), 0, ALICE);
+
+      expect(findNode(tree, 'src/a.ts')?.size).toBe(10);
+      expect(findNode(tree, 'src')?.size).toBeUndefined();
+      expect(findNode(tree, 'src/a.ts')?.children).toBeUndefined();
+    });
+
+    it('puts files of the same folder under one node', () => {
+      const tree = applyCommit({}, commit({ 'src/a.ts': 10, 'src/b.ts': 20 }), 0, ALICE);
+
+      expect(childNames(tree)).toEqual(['src']);
+      expect(childNames(findNode(tree, 'src'))).toEqual(['a.ts', 'b.ts']);
+    });
+
+    it('keeps files with the same name in different folders apart', () => {
+      const tree = applyCommit({}, commit({ 'a/index.ts': 1, 'b/index.ts': 2, 'index.ts': 3 }), 0, ALICE);
+
+      expect(findNode(tree, 'a/index.ts')?.size).toBe(1);
+      expect(findNode(tree, 'b/index.ts')?.size).toBe(2);
+      expect(findNode(tree, 'index.ts')?.size).toBe(3);
+    });
+
+    it('appends new nodes after the existing ones', () => {
+      // The chart connects arcs of two commits by their position, so existing nodes must not change their order.
+      const first = applyCommit({}, commit({ 'src/m.ts': 1, 'src/z.ts': 1 }), 0, ALICE);
+      const second = applyCommit(first, commit({ 'src/a.ts': 1, 'README.md': 1 }), 1, ALICE);
+
+      expect(childNames(second)).toEqual(['src', 'README.md']);
+      expect(childNames(findNode(second, 'src'))).toEqual(['m.ts', 'z.ts', 'a.ts']);
+    });
+  });
+
+  describe('changed files', () => {
+    it('updates the size of a changed file and keeps all others', () => {
+      const first = applyCommit({}, commit({ 'src/a.ts': 10, 'src/b.ts': 20, 'README.md': 5 }), 0, ALICE);
+      const second = applyCommit(first, commit({ 'src/a.ts': 15 }), 1, ALICE);
+
+      expect(findNode(second, 'src/a.ts')?.size).toBe(15);
+      expect(findNode(second, 'src/b.ts')?.size).toBe(20);
+      expect(findNode(second, 'README.md')?.size).toBe(5);
+    });
+
+    it('returns an equal tree for a commit without files', () => {
+      const first = applyCommit({}, commit({ 'src/a.ts': 10 }), 0, ALICE);
+
+      expect(applyCommit(first, commit({}), 1, BOB)).toEqual(first);
+    });
+
+    it('does not modify the tree of the previous commit', () => {
+      const first = applyCommit({}, commit({ 'src/a.ts': 10, 'src/b.ts': 20 }), 0, ALICE);
+      const copyOfFirst = structuredClone(first);
+
+      applyCommit(first, commit({ 'src/a.ts': 99, 'src/b.ts': 0, 'src/new/c.ts': 1, 'README.md': 1 }), 1, BOB);
+
+      expect(first).toEqual(copyOfFirst);
+    });
+  });
+
+  describe('deleted files', () => {
+    it('keeps the node of a deleted file with size 0', () => {
+      const first = applyCommit({}, commit({ 'src/a.ts': 10, 'src/b.ts': 20 }), 0, ALICE);
+      const second = applyCommit(first, commit({ 'src/a.ts': 0 }), 1, BOB);
+
+      expect(childNames(findNode(second, 'src'))).toEqual(['a.ts', 'b.ts']);
+      expect(findNode(second, 'src/a.ts')?.size).toBe(0);
+    });
+
+    it('reuses the node when a deleted file is added again', () => {
+      const first = applyCommit({}, commit({ 'a.ts': 10 }), 0, ALICE);
+      const second = applyCommit(first, commit({ 'a.ts': 0 }), 1, BOB);
+      const third = applyCommit(second, commit({ 'a.ts': 30 }), 2, BOB);
+
+      expect(childNames(third)).toEqual(['a.ts']);
+      expect(findNode(third, 'a.ts')?.size).toBe(30);
+    });
+  });
+
+  describe('coloring', () => {
+    it('assigns new files and folders to the contributor and the commit that created them', () => {
+      const first = applyCommit({}, commit({ 'src/a.ts': 10 }), 0, ALICE);
+      const second = applyCommit(first, commit({ 'src/new/b.ts': 20 }), 1, BOB);
+
+      const createdByAlice = { contributor: ALICE, changeIteration: 0 };
+      const createdByBob = { contributor: BOB, changeIteration: 1 };
+      expect(findNode(first, 'src')).toMatchObject(createdByAlice);
+      expect(findNode(first, 'src/a.ts')).toMatchObject(createdByAlice);
+      expect(findNode(second, 'src/new')).toMatchObject(createdByBob);
+      expect(findNode(second, 'src/new/b.ts')).toMatchObject(createdByBob);
+    });
+
+    it('keeps the contributor of files that are not part of the commit', () => {
+      const first = applyCommit({}, commit({ 'src/a.ts': 10 }), 0, ALICE);
+      const second = applyCommit(first, commit({ 'src/b.ts': 20 }), 1, BOB);
+
+      expect(findNode(second, 'src/a.ts')).toMatchObject({ contributor: ALICE, changeIteration: 0 });
+    });
+
+    // Known bug: the contributor is only set when a node is created, so changed files keep the first one.
+    // `it.fails` expects the test to fail. Once the bug is fixed, it reports an error and `.fails` has to be removed.
+    it.fails('assigns a changed file to the last contributor', () => {
+      const first = applyCommit({}, commit({ 'src/a.ts': 10 }), 0, ALICE);
+      const second = applyCommit(first, commit({ 'src/a.ts': 15 }), 1, BOB);
+
+      expect(findNode(second, 'src/a.ts')).toMatchObject({ contributor: BOB, changeIteration: 1 });
+    });
+
+    it('keeps the contributor of an existing folder when a file in it changes', () => {
+      const first = applyCommit({}, commit({ 'src/a.ts': 10 }), 0, ALICE);
+      const second = applyCommit(first, commit({ 'src/a.ts': 15 }), 1, BOB);
+
+      expect(findNode(second, 'src')).toMatchObject({ contributor: ALICE, changeIteration: 0 });
+    });
+  });
+});
