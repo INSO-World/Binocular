@@ -19,9 +19,7 @@ export default class CommitSlider extends React.Component {
     const selectedCommit = this.props.selectedCommit;
     return (
       <div className={styles.commitSlider}>
-        <label htmlFor="commits">
-          Commits: {commits.length > 0 ? `${selectedCommit + 1} / ${commits.length}` : ''}
-        </label>
+        <label htmlFor="commits">Commits: {commits.length > 0 ? `${selectedCommit + 1} / ${commits.length}` : ''}</label>
         <div className={styles.sliderRow}>
           <button
             className="button is-small"

@@ -12,15 +12,16 @@ export const requestFileTreeEvolutionData = createAction('REQUEST_FILE_TREE_EVOL
 export const receiveFileTreeEvolutionData = timestampedActionFactory('RECEIVE_FILE_TREE_EVOLUTION_DATA');
 export const receiveFileTreeEvolutionDataError = createAction('RECEIVE_FILE_TREE_EVOLUTION_DATA_ERROR');
 
-export default function*() {
+export default function* () {
   // fetch data once on entry
   yield* fetchFileTreeEvolutionData();
 }
 
 export const fetchFileTreeEvolutionData = fetchFactory(
-  function*() {
-    return yield graphQl.query(
-      `{  
+  function* () {
+    return yield graphQl
+      .query(
+        `{  
         commits(sort: "ASC") {
           data {
             date
@@ -40,34 +41,34 @@ export const fetchFileTreeEvolutionData = fetchFactory(
             }
           }
         }
-      }`
-    )
-    .then(resp => {
-      const fileTreeHistory = [];
-      const contributors = new Map();
-      let fileTree = {};
-      for (let i = 0; i < resp.commits.data.length; i++) {
-        const commit = resp.commits.data[i];
-        if (!contributors.has(commit.signature)) {
-          contributors.set(commit.signature, contributors.size + 1);
+      }`,
+      )
+      .then((resp) => {
+        const fileTreeHistory = [];
+        const contributors = new Map();
+        let fileTree = {};
+        for (let i = 0; i < resp.commits.data.length; i++) {
+          const commit = resp.commits.data[i];
+          if (!contributors.has(commit.signature)) {
+            contributors.set(commit.signature, contributors.size + 1);
+          }
+          fileTree = applyCommit(fileTree, commit, i, contributors.get(commit.signature));
+          fileTreeHistory.push(fileTree);
         }
-        fileTree = applyCommit(fileTree, commit, i, contributors.get(commit.signature));
-        fileTreeHistory.push(fileTree);
-      }
-      return {
-        fileTreeHistory,
-        commits: resp.commits.data,
-        contributors: contributors
-      };
-    });
+        return {
+          fileTreeHistory,
+          commits: resp.commits.data,
+          contributors: contributors,
+        };
+      });
   },
   requestFileTreeEvolutionData,
   receiveFileTreeEvolutionData,
-  receiveFileTreeEvolutionDataError
+  receiveFileTreeEvolutionDataError,
 );
 
 function applyCommit(fileTree, commit, commitIndex, contributor) {
-  fileTree = structuredClone(fileTree)
+  fileTree = structuredClone(fileTree);
   for (const file of commit.files.data) {
     const path = file.file.path.split('/');
     modifyFile(fileTree, path, file, commitIndex, contributor);
@@ -79,7 +80,7 @@ function modifyFile(fileTree, path, file, commitIndex, contributor, prevPath = '
   if (path.length === 0) {
     fileTree.size = file.lineCount;
   } else {
-    const fullPath = !prevPath ? path[0] : prevPath + '/' + path[0]
+    const fullPath = !prevPath ? path[0] : prevPath + '/' + path[0];
     if (!fileTree.children) {
       fileTree.children = [];
       fileTree.childIndexMap = {};
@@ -99,14 +100,6 @@ function modifyFile(fileTree, path, file, commitIndex, contributor, prevPath = '
     // Add those two lines to highlight changes on directory level already, instead of file level only.
     // currentNode.contributor = contributor;
     // currentNode.changeIteration = commitIndex;
-    modifyFile(
-      currentNode, 
-      path.slice(1), 
-      file, 
-      commitIndex, 
-      contributor,
-      fullPath,
-      [fullPath, ...parentPaths]
-    );
+    modifyFile(currentNode, path.slice(1), file, commitIndex, contributor, fullPath, [fullPath, ...parentPaths]);
   }
 }

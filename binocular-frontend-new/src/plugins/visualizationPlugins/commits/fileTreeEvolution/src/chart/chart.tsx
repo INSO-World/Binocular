@@ -25,7 +25,7 @@ export default class FileTreeEvolution extends React.Component {
     this.setState({
       fileTreeHistory: nextProps.fileTreeHistory,
       commits: nextProps.commits,
-      contributors: nextProps.contributors
+      contributors: nextProps.contributors,
     });
   }
 
@@ -33,7 +33,7 @@ export default class FileTreeEvolution extends React.Component {
     // Manually moving the slider pauses playback.
     this.stopPlayback();
     this.setState({
-      selectedCommit: commit
+      selectedCommit: commit,
     });
   }
 
@@ -77,17 +77,19 @@ export default class FileTreeEvolution extends React.Component {
     return (
       <div>
         <div className={styles.mainContainer}>
-          <CommitSlider 
+          <CommitSlider
             commits={this.props.commits || []}
             selectedCommit={this.state.selectedCommit}
             playing={this.state.playing}
             onTogglePlay={() => this.togglePlay()}
-            onSelectedCommitChange={commit => this.changeSelectedCommit(commit)} />
-          <Sunburst 
-            fileTreeHistory={this.props.fileTreeHistory} 
+            onSelectedCommitChange={(commit) => this.changeSelectedCommit(commit)}
+          />
+          <Sunburst
+            fileTreeHistory={this.props.fileTreeHistory}
             selectedCommit={this.state.selectedCommit}
             animationDuration={MS_PER_COMMIT}
-            contributors={this.props.contributors} />
+            contributors={this.props.contributors}
+          />
         </div>
       </div>
     );
