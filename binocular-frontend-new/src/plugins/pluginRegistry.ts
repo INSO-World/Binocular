@@ -17,6 +17,7 @@ import IssueLabels from './visualizationPlugins/issues/issueLabels';
 import CodeHotspots from './visualizationPlugins/expertise/codeHotspots';
 import SumCommits from './visualizationPlugins/commits/sumCommits';
 import ChangeFrequency from './visualizationPlugins/changeFrequency/index.ts';
+import FileTreeEvolution from './visualizationPlugins/commits/fileTreeEvolution';
 
 import ExampleComplex from './visualizationPlugins/example/exampleComplex';
 import ExampleStats from './visualizationPlugins/example/exampleStats';
@@ -72,6 +73,7 @@ export const visualizationPlugins: VisualizationPlugin<any, any>[] = [
   CodeHotspots,
   SumCommits,
   ChangeFrequency,
+  FileTreeEvolution,
   IssueLabels,
 ];
 
