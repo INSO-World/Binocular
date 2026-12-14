@@ -6,6 +6,7 @@ import ChartContainer from './chart/chartContainer.tsx';
 import Settings, { type FileTreeEvolutionSettings } from './settings/settings.tsx';
 import Help from './help/help.tsx';
 import Reducer from './reducer';
+import Saga from './saga';
 
 const FileTreeEvolution: VisualizationPlugin<FileTreeEvolutionSettings, CommitWithFileChanges> = {
   name: 'File Tree Evolution',
@@ -33,8 +34,7 @@ const FileTreeEvolution: VisualizationPlugin<FileTreeEvolutionSettings, CommitWi
     compatibility: { binocularBackend: true, githubAPI: false, mockData: false, pouchDB: false, github: true, gitlab: true },
   },
   reducer: Reducer,
-  // TODO: replace with ./saga once it loads the data through the data plugin
-  saga: function* () {},
+  saga: Saga,
 };
 
 export default FileTreeEvolution;

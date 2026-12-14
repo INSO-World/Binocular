@@ -1,4 +1,4 @@
-import type { CommitFileChange, CommitWithFileChanges } from '../../../../../interfaces/dataPluginInterfaces/dataPluginCommits';
+import type { CommitFileChange } from '../../../../../interfaces/dataPluginInterfaces/dataPluginCommits';
 
 /**
  * A folder or file in the tree of one commit. The root only has `children` and `childIndexMap`.
@@ -28,7 +28,7 @@ type ChangedFile = Pick<CommitFileChange, 'file' | 'lineCount'>;
  * Builds one complete file tree per commit and numbers the contributors in the order of their first commit.
  * The commits have to be sorted from oldest to newest.
  */
-export function buildFileTreeHistory(commits: Pick<CommitWithFileChanges, 'signature' | 'files'>[]) {
+export function buildFileTreeHistory(commits: { signature?: string; files: { data: ChangedFile[] } }[]) {
   const fileTreeHistory: FileTreeNode[] = [];
   const contributors = new Map<string, number>();
   let fileTree: FileTreeNode = {};

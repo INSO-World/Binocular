@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { applyCommit } from '../../../../../../plugins/visualizationPlugins/commits/fileTreeEvolution/src/utilities/fileTree';
+import {
+  applyCommit,
+  buildFileTreeHistory,
+} from '../../../../../../plugins/visualizationPlugins/commits/fileTreeEvolution/src/utilities/fileTree';
 
 const ALICE = 1;
 const BOB = 2;
@@ -164,5 +167,31 @@ describe('applyCommit', () => {
 
       expect(findNode(second, 'src')).toMatchObject({ contributor: ALICE, changeIteration: 0 });
     });
+  });
+});
+
+describe('buildFileTreeHistory', () => {
+  const history = buildFileTreeHistory([
+    { signature: 'alice', ...commit({ 'a.ts': 10 }) },
+    { signature: 'bob', ...commit({ 'b.ts': 20 }) },
+    { signature: 'alice', ...commit({ 'a.ts': 15, 'c.ts': 5 }) },
+  ]);
+
+  it('returns the complete file tree after each commit', () => {
+    expect(history.fileTreeHistory.map(childNames)).toEqual([['a.ts'], ['a.ts', 'b.ts'], ['a.ts', 'b.ts', 'c.ts']]);
+    expect(history.fileTreeHistory.map((tree) => findNode(tree, 'a.ts')?.size)).toEqual([10, 10, 15]);
+  });
+
+  it('numbers the contributors in the order of their first commit, starting at 1', () => {
+    expect([...history.contributors]).toEqual([
+      ['alice', 1],
+      ['bob', 2],
+    ]);
+    expect(findNode(history.fileTreeHistory[2], 'b.ts')).toMatchObject({ contributor: 2, changeIteration: 1 });
+    expect(findNode(history.fileTreeHistory[2], 'c.ts')).toMatchObject({ contributor: 1, changeIteration: 2 });
+  });
+
+  it('returns no trees if there are no commits', () => {
+    expect(buildFileTreeHistory([]).fileTreeHistory).toEqual([]);
   });
 });

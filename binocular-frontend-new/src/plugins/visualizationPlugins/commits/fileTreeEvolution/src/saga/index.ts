@@ -1,56 +1,29 @@
-'use strict';
+import { call, put, select, takeLatest } from 'redux-saga/effects';
+import type { DataPlugin } from '../../../../../interfaces/dataPlugin.ts';
+import type { CommitWithFileChanges } from '../../../../../interfaces/dataPluginInterfaces/dataPluginCommits.ts';
+import { DataState, setCommits, setDataState, setDateRange, type FileTreeEvolutionState } from '../reducer';
 
-import { createAction } from 'redux-actions';
-
-import { fetchFactory, timestampedActionFactory } from '../../../sagas/utils.js';
-import { graphQl } from '../../../utils';
-import { buildFileTreeHistory } from '../utilities/fileTree';
-
-export const requestFileTreeEvolutionData = createAction('REQUEST_FILE_TREE_EVOLUTION_DATA');
-export const receiveFileTreeEvolutionData = timestampedActionFactory('RECEIVE_FILE_TREE_EVOLUTION_DATA');
-export const receiveFileTreeEvolutionDataError = createAction('RECEIVE_FILE_TREE_EVOLUTION_DATA_ERROR');
-
-export default function* () {
-  // fetch data once on entry
-  yield* fetchFileTreeEvolutionData();
+export default function* (dataConnection: DataPlugin) {
+  // The dashboard dispatches REFRESH, the chart sets the date range. If a new request comes in while one is running, only the new one counts.
+  yield takeLatest(['REFRESH', setDateRange.type], () => fetchFileTreeEvolutionData(dataConnection));
 }
 
-export const fetchFileTreeEvolutionData = fetchFactory(
-  function* () {
-    return yield graphQl
-      .query(
-        `{  
-        commits(sort: "ASC") {
-          data {
-            date
-            message
-            signature
-            files {
-              data {
-                stats {
-                  additions
-                  deletions
-                }
-                file {
-                  path,
-                }
-                lineCount
-              }
-            }
-          }
-        }
-      }`,
-      )
-      .then((resp) => {
-        const { fileTreeHistory, contributors } = buildFileTreeHistory(resp.commits.data);
-        return {
-          fileTreeHistory,
-          commits: resp.commits.data,
-          contributors: contributors,
-        };
-      });
-  },
-  requestFileTreeEvolutionData,
-  receiveFileTreeEvolutionData,
-  receiveFileTreeEvolutionDataError,
-);
+function* fetchFileTreeEvolutionData(dataConnection: DataPlugin) {
+  yield put(setDataState(DataState.FETCHING));
+  try {
+    const state: { plugin: FileTreeEvolutionState } = yield select();
+    const commits: CommitWithFileChanges[] = yield call(
+      [dataConnection.commits, dataConnection.commits.getCommitDataWithFilesAndOwnership],
+      state.plugin.dateRange.from,
+      state.plugin.dateRange.to,
+    );
+    // The file trees are built commit by commit, so the oldest commit has to come first.
+    const oldestFirst = [...commits].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    yield put(setCommits(oldestFirst));
+    yield put(setDataState(DataState.COMPLETE));
+  } catch (error) {
+    console.error('Error while loading the commits for File Tree Evolution:', error);
+    yield put(setCommits([]));
+    yield put(setDataState(DataState.EMPTY));
+  }
+}
