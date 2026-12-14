@@ -4,7 +4,7 @@ import { createAction } from 'redux-actions';
 
 import { fetchFactory, timestampedActionFactory } from '../../../sagas/utils.js';
 import { graphQl } from '../../../utils';
-import { applyCommit } from '../utilities/fileTree';
+import { buildFileTreeHistory } from '../utilities/fileTree';
 
 export const requestFileTreeEvolutionData = createAction('REQUEST_FILE_TREE_EVOLUTION_DATA');
 export const receiveFileTreeEvolutionData = timestampedActionFactory('RECEIVE_FILE_TREE_EVOLUTION_DATA');
@@ -42,17 +42,7 @@ export const fetchFileTreeEvolutionData = fetchFactory(
       }`,
       )
       .then((resp) => {
-        const fileTreeHistory = [];
-        const contributors = new Map();
-        let fileTree = {};
-        for (let i = 0; i < resp.commits.data.length; i++) {
-          const commit = resp.commits.data[i];
-          if (!contributors.has(commit.signature)) {
-            contributors.set(commit.signature, contributors.size + 1);
-          }
-          fileTree = applyCommit(fileTree, commit, i, contributors.get(commit.signature));
-          fileTreeHistory.push(fileTree);
-        }
+        const { fileTreeHistory, contributors } = buildFileTreeHistory(resp.commits.data);
         return {
           fileTreeHistory,
           commits: resp.commits.data,
