@@ -1,18 +1,31 @@
-'use strict';
-
 import React from 'react';
 
-import _ from 'lodash';
-
-import Sunburst from './Sunburst';
-import CommitSlider from './CommitSlider';
-import styles from '../styles.scss';
+import Sunburst from './sunburst';
+import CommitSlider from './commitSlider';
+import styles from './fileTreeEvolution.module.scss';
+import type { FileTreeNode } from '../utilities/fileTree';
+import type { CommitWithFileChanges } from '../../../../../interfaces/dataPluginInterfaces/dataPluginCommits';
 
 // Time per commit during playback; also used as the arc transition duration.
 const MS_PER_COMMIT = 500;
 
-export default class FileTreeEvolution extends React.Component {
-  constructor(props) {
+interface FileTreeEvolutionProps {
+  /** One complete file tree per commit, oldest first. Not set until the data is loaded. */
+  fileTreeHistory?: FileTreeNode[];
+  commits?: CommitWithFileChanges[];
+  /** Number of each contributor by git signature, starting at 1. */
+  contributors?: Map<string, number>;
+}
+
+interface FileTreeEvolutionState {
+  selectedCommit: number;
+  playing: boolean;
+}
+
+export default class FileTreeEvolution extends React.Component<FileTreeEvolutionProps, FileTreeEvolutionState> {
+  playbackTimer?: ReturnType<typeof setInterval> | null;
+
+  constructor(props: FileTreeEvolutionProps) {
     super(props);
     this.state = { selectedCommit: 0, playing: false };
   }
@@ -21,15 +34,7 @@ export default class FileTreeEvolution extends React.Component {
     this.stopPlayback();
   }
 
-  componentWillReceiveProps(nextProps) {
-    this.setState({
-      fileTreeHistory: nextProps.fileTreeHistory,
-      commits: nextProps.commits,
-      contributors: nextProps.contributors,
-    });
-  }
-
-  changeSelectedCommit(commit) {
+  changeSelectedCommit(commit: number) {
     // Manually moving the slider pauses playback.
     this.stopPlayback();
     this.setState({

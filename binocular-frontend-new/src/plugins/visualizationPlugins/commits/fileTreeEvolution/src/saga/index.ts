@@ -1,12 +1,9 @@
 'use strict';
 
 import { createAction } from 'redux-actions';
-import _ from 'lodash';
-import moment from 'moment';
 
 import { fetchFactory, timestampedActionFactory } from '../../../sagas/utils.js';
 import { graphQl } from '../../../utils';
-import { path } from 'd3';
 import { applyCommit } from '../utilities/fileTree';
 
 export const requestFileTreeEvolutionData = createAction('REQUEST_FILE_TREE_EVOLUTION_DATA');

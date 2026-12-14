@@ -1,16 +1,19 @@
-'use strict';
-
 import React from 'react';
 
 import Icon from '../../../components/icon';
-import styles from '../styles.scss';
+import styles from './fileTreeEvolution.module.scss';
+import type { CommitWithFileChanges } from '../../../../../interfaces/dataPluginInterfaces/dataPluginCommits';
 
-export default class CommitSlider extends React.Component {
-  constructor(props) {
-    super(props);
-  }
+interface CommitSliderProps {
+  commits: CommitWithFileChanges[];
+  selectedCommit: number;
+  playing: boolean;
+  onTogglePlay: () => void;
+  onSelectedCommitChange: (commit: number) => void;
+}
 
-  changeCommit(commit) {
+export default class CommitSlider extends React.Component<CommitSliderProps> {
+  changeCommit(commit: string) {
     this.props.onSelectedCommitChange(Number.parseInt(commit));
   }
 

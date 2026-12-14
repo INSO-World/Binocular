@@ -1,13 +1,53 @@
-'use strict';
-
-import _ from 'lodash';
 import React from 'react';
 import * as d3 from 'd3';
+import type { FileTreeNode } from '../utilities/fileTree';
 
-import {} from 'react';
+interface SunburstProps {
+  fileTreeHistory?: FileTreeNode[];
+  selectedCommit: number;
+  animationDuration?: number;
+  contributors?: Map<string, number>;
+}
 
-export default class Sunburst extends React.Component {
-  constructor(props) {
+interface SunburstState {
+  selectedFile?: string;
+}
+
+type Variant = 'sunburst' | 'sunrise' | 'sundown';
+
+interface SunburstSettings {
+  radius: number;
+  margin: number;
+  padding: number;
+  width: number;
+  height: number;
+  variant: Variant;
+  fullAngle: number;
+  msBetweenIterations: number;
+  contributorColors: Record<number, string>;
+  contributionVisibilityDuration: number;
+  color: d3.ScaleSequential<string>;
+}
+
+/** A file or folder with its position: x0/x1 are the start and end angle, y0/y1 the inner and outer radius. */
+type ArcNode = d3.HierarchyRectangularNode<FileTreeNode>;
+
+interface Angles {
+  x0: number;
+  x1: number;
+}
+
+export default class Sunburst extends React.Component<SunburstProps, SunburstState> {
+  chartRef!: SVGSVGElement | null;
+  svg!: d3.Selection<SVGSVGElement | null, unknown, null, undefined>;
+  settings!: SunburstSettings;
+  /** Angles of every node after the last update, by full path. The next animation starts there. */
+  prevAngleMap!: Map<string | undefined, Angles>;
+  prevIteration?: number;
+  initialized?: boolean;
+  performingInternalChange?: boolean;
+
+  constructor(props: SunburstProps) {
     super(props);
     this.state = {};
   }
@@ -18,7 +58,7 @@ export default class Sunburst extends React.Component {
         this.initialized = true;
         this.createChart();
       } else if (this.initialized) {
-        this.update(this.props.fileTreeHistory[this.props.selectedCommit], Number.parseInt(this.props.selectedCommit));
+        this.update(this.props.fileTreeHistory![this.props.selectedCommit], this.props.selectedCommit);
       }
     }
     this.performingInternalChange = false;
@@ -26,13 +66,13 @@ export default class Sunburst extends React.Component {
 
   createChart() {
     this.prevAngleMap = new Map();
-    this.settings = {};
+    this.settings = {} as SunburstSettings;
     this.settings.radius = 400;
     this.settings.margin = 1;
     this.settings.padding = 1;
 
     this.settings.contributorColors = {};
-    if (!!this.props.contributors) {
+    if (this.props.contributors) {
       const contributorCount = this.props.contributors.size;
       for (let i = 0; i < contributorCount; i++) {
         this.settings.contributorColors[i] = `hsl(${(i * 360) / contributorCount},100%,50%)`;
@@ -40,7 +80,7 @@ export default class Sunburst extends React.Component {
     }
     this.settings.contributionVisibilityDuration = 10;
     this.settings.msBetweenIterations = this.props.animationDuration ?? 500;
-    this.settings.variant = 'sunburst'; // 'sunburst' | 'sunrise' | 'sundown'
+    this.settings.variant = 'sunburst' as Variant;
 
     this.settings.fullAngle = this.settings.variant === 'sunburst' ? 2 * Math.PI : Math.PI;
     this.settings.width = 2 * this.settings.radius; // * (variant === 'sunburst' ? 1 : 2);
@@ -67,32 +107,30 @@ export default class Sunburst extends React.Component {
 
     this.settings.color = d3.scaleSequential(d3.interpolate('#bbb', '#ccc'));
 
-    this.index = 0;
-
-    this.update(this.props.fileTreeHistory[0], 0);
+    this.update(this.props.fileTreeHistory![0], 0);
   }
 
-  update(data, iteration) {
-    const root = d3.hierarchy(data, (d) => getChildren(d));
-    root.sum((d) => Math.max(0, d.size));
+  update(data: FileTreeNode, iteration: number) {
+    const hierarchy = d3.hierarchy(data, (d) => getChildren(d));
+    hierarchy.sum((d) => Math.max(0, d.size ?? 0));
 
-    d3.partition().size([this.settings.fullAngle, this.settings.radius])(root);
+    const root = d3.partition<FileTreeNode>().size([this.settings.fullAngle, this.settings.radius])(hierarchy);
 
-    root.children.forEach((child, i) => (child.index = i));
+    root.children!.forEach((child: ArcNode & { index?: number }, i) => (child.index = i));
 
     if (this.prevIteration == null || iteration !== this.prevIteration + 1) {
       this.svg.selectAll('.fileArc').remove();
     }
     this.prevIteration = iteration;
 
-    let cell = this.svg.selectAll('.fileArc').data(root.descendants());
+    const cell = this.svg.selectAll<SVGPathElement, ArcNode>('.fileArc').data(root.descendants());
 
-    cell = cell
+    cell
       .enter()
       .append('path')
       .attr('class', 'fileArc')
       .merge(cell)
-      .on('mouseover', (e, d) => {
+      .on('mouseover', (_e, d) => {
         this.performingInternalChange = true;
         this.setState({
           selectedFile: d.data?.fullPath,
@@ -102,7 +140,7 @@ export default class Sunburst extends React.Component {
       .ease((t) => t)
       .duration(iteration === 0 ? 0 : this.settings.msBetweenIterations)
       .attrTween('d', arcTweenFunction(this.settings.radius, this.settings.padding, this.prevAngleMap))
-      .attr('id', (d, i) => 'fileArc_' + i)
+      .attr('id', (_d, i) => 'fileArc_' + i)
       .attr('fill', (d) => this.getColor(d, iteration))
       .attr('fill-opacity', (d) => (d.depth === 0 ? 0 : 1));
 
@@ -123,7 +161,7 @@ export default class Sunburst extends React.Component {
     //   .text(d => d.x1 - d.x0 > 0.5 ? d.data.name : '')
   }
 
-  getColor(d, iteration) {
+  getColor(d: ArcNode, iteration: number) {
     const baseColor = this.settings.color((d.x1 + d.x0) / 2 / this.settings.fullAngle);
     if (!d.data.contributor) {
       return baseColor;
@@ -132,23 +170,26 @@ export default class Sunburst extends React.Component {
     return d3.interpolate(
       contributorBaseColor,
       baseColor,
-    )(Math.min(1, (iteration - d.data.changeIteration) / this.settings.contributionVisibilityDuration));
+    )(Math.min(1, (iteration - d.data.changeIteration!) / this.settings.contributionVisibilityDuration));
   }
 
   render() {
     return (
       <div>
-        <svg ref={(svg) => (this.chartRef = svg)}></svg>
+        <svg
+          ref={(svg) => {
+            this.chartRef = svg;
+          }}></svg>
         <div className="fileName">{this.state.selectedFile}</div>
       </div>
     );
   }
 }
 
-function arcTweenFunction(radius, padding, prevAngleMap) {
-  return function (d) {
+function arcTweenFunction(radius: number, padding: number, prevAngleMap: Map<string | undefined, Angles>) {
+  return function (d: ArcNode) {
     const arc = d3
-      .arc()
+      .arc<ArcNode>()
       .startAngle((d) => d.x0)
       .endAngle((d) => d.x1)
       .padAngle((d) => Math.min((d.x1 - d.x0) / 2, (2 * padding) / radius))
@@ -163,7 +204,7 @@ function arcTweenFunction(radius, padding, prevAngleMap) {
     if (!prev && !!d.data.parentPaths) {
       for (const parentPath of d.data.parentPaths) {
         const parentAngles = prevAngleMap.get(parentPath);
-        if (!!parentAngles) {
+        if (parentAngles) {
           prev = { x0: parentAngles.x1, x1: parentAngles.x1 };
           break;
         }
@@ -174,19 +215,19 @@ function arcTweenFunction(radius, padding, prevAngleMap) {
       prev = { x0: 2 * Math.PI, x1: 2 * Math.PI };
     }
 
-    var interpolateStartAngle = d3.interpolate(prev.x0, d.x0);
-    var interpolateEndAngle = d3.interpolate(prev.x1, d.x1);
+    const interpolateStartAngle = d3.interpolate(prev.x0, d.x0);
+    const interpolateEndAngle = d3.interpolate(prev.x1, d.x1);
 
     prevAngleMap.set(d.data.fullPath, { x0: d.x0, x1: d.x1 });
 
-    return function (t) {
+    return function (t: number) {
       d.x0 = interpolateStartAngle(t);
       d.x1 = interpolateEndAngle(t);
-      return arc(d);
+      return arc(d) as string;
     };
   };
 }
 
-function getChildren(data) {
+function getChildren(data: FileTreeNode) {
   return data?.children ?? [];
 }

@@ -1,4 +1,35 @@
-export function applyCommit(fileTree, commit, commitIndex, contributor) {
+import type { CommitFileChange } from '../../../../../interfaces/dataPluginInterfaces/dataPluginCommits';
+
+/**
+ * A folder or file in the tree of one commit. The root only has `children` and `childIndexMap`.
+ */
+export interface FileTreeNode {
+  name?: string;
+  /** Path from the repository root, e.g. `src/chart/chart.tsx`. */
+  fullPath?: string;
+  /** Full paths of all parent folders, closest first. */
+  parentPaths?: string[];
+  /** Number of lines. Only set for files, 0 for deleted files. */
+  size?: number;
+  /** Number of the contributor, starting at 1. */
+  contributor?: number;
+  /** Index of the commit that created the node. */
+  creationIteration?: number;
+  /** Index of the commit the contributor color belongs to. The color fades out from there. */
+  changeIteration?: number;
+  children?: FileTreeNode[];
+  /** Position of each child in `children`, by name. */
+  childIndexMap?: Record<string, number>;
+}
+
+type ChangedFile = Pick<CommitFileChange, 'file' | 'lineCount'>;
+
+export function applyCommit(
+  fileTree: FileTreeNode,
+  commit: { files: { data: ChangedFile[] } },
+  commitIndex: number,
+  contributor: number,
+): FileTreeNode {
   fileTree = structuredClone(fileTree);
   for (const file of commit.files.data) {
     const path = file.file.path.split('/');
@@ -7,12 +38,20 @@ export function applyCommit(fileTree, commit, commitIndex, contributor) {
   return fileTree;
 }
 
-function modifyFile(fileTree, path, file, commitIndex, contributor, prevPath = '', parentPaths = []) {
+function modifyFile(
+  fileTree: FileTreeNode,
+  path: string[],
+  file: ChangedFile,
+  commitIndex: number,
+  contributor: number,
+  prevPath = '',
+  parentPaths: string[] = [],
+) {
   if (path.length === 0) {
     fileTree.size = file.lineCount;
   } else {
     const fullPath = !prevPath ? path[0] : prevPath + '/' + path[0];
-    if (!fileTree.children) {
+    if (!fileTree.children || !fileTree.childIndexMap) {
       fileTree.children = [];
       fileTree.childIndexMap = {};
     }
