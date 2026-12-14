@@ -27,6 +27,8 @@ import { InfoIcon } from './icons/InfoIcon';
 import { LogoIcon } from './icons/LogoIcon';
 import { LogoIconTextIcon } from './icons/LogoIconTextIcon';
 import { OpenInNewIcon } from './icons/OpenInNewIcon';
+import { PauseIcon } from './icons/PauseIcon';
+import { PlayIcon } from './icons/PlayIcon';
 import { RefreshIcon } from './icons/RefreshIcon';
 import { RemovePersonIcon } from './icons/RemovePersonIcon';
 import { ExportIcon } from './icons/ExportIcon';
@@ -64,6 +66,8 @@ const ICONS = {
   logo: LogoIcon,
   logo_text: LogoIconTextIcon,
   open_in_new: OpenInNewIcon,
+  pause: PauseIcon,
+  play: PlayIcon,
   refresh: RefreshIcon,
   remove_person: RemovePersonIcon,
   export: ExportIcon,
