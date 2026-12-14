@@ -10,11 +10,11 @@ import type { CommitWithFileChanges } from '../../../../../interfaces/dataPlugin
 const MS_PER_COMMIT = 500;
 
 interface FileTreeEvolutionProps {
-  /** One complete file tree per commit, oldest first. Not set until the data is loaded. */
-  fileTreeHistory?: FileTreeNode[];
-  commits?: CommitWithFileChanges[];
+  /** One complete file tree per commit, oldest first. Has at least one entry. */
+  fileTreeHistory: FileTreeNode[];
+  commits: CommitWithFileChanges[];
   /** Number of each contributor by git signature, starting at 1. */
-  contributors?: Map<string, number>;
+  contributors: Map<string, number>;
 }
 
 interface FileTreeEvolutionState {
@@ -47,7 +47,7 @@ export default class FileTreeEvolution extends React.Component<FileTreeEvolution
       this.stopPlayback();
       return;
     }
-    const commitCount = (this.props.commits || []).length;
+    const commitCount = this.props.commits.length;
     if (commitCount === 0) {
       return;
     }
@@ -60,7 +60,7 @@ export default class FileTreeEvolution extends React.Component<FileTreeEvolution
   }
 
   stepForward() {
-    const commitCount = (this.props.commits || []).length;
+    const commitCount = this.props.commits.length;
     if (this.state.selectedCommit >= commitCount - 1) {
       this.stopPlayback();
       return;
@@ -80,22 +80,20 @@ export default class FileTreeEvolution extends React.Component<FileTreeEvolution
 
   render() {
     return (
-      <div>
-        <div className={styles.mainContainer}>
-          <CommitSlider
-            commits={this.props.commits || []}
-            selectedCommit={this.state.selectedCommit}
-            playing={this.state.playing}
-            onTogglePlay={() => this.togglePlay()}
-            onSelectedCommitChange={(commit) => this.changeSelectedCommit(commit)}
-          />
-          <Sunburst
-            fileTreeHistory={this.props.fileTreeHistory}
-            selectedCommit={this.state.selectedCommit}
-            animationDuration={MS_PER_COMMIT}
-            contributors={this.props.contributors}
-          />
-        </div>
+      <div className={styles.mainContainer}>
+        <CommitSlider
+          commits={this.props.commits}
+          selectedCommit={this.state.selectedCommit}
+          playing={this.state.playing}
+          onTogglePlay={() => this.togglePlay()}
+          onSelectedCommitChange={(commit) => this.changeSelectedCommit(commit)}
+        />
+        <Sunburst
+          fileTreeHistory={this.props.fileTreeHistory}
+          selectedCommit={this.state.selectedCommit}
+          animationDuration={MS_PER_COMMIT}
+          contributors={this.props.contributors}
+        />
       </div>
     );
   }

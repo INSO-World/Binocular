@@ -1,12 +1,14 @@
 import React from 'react';
 import * as d3 from 'd3';
+import styles from './fileTreeEvolution.module.scss';
 import type { FileTreeNode } from '../utilities/fileTree';
 
 interface SunburstProps {
-  fileTreeHistory?: FileTreeNode[];
+  /** One complete file tree per commit, oldest first. Has at least one entry. */
+  fileTreeHistory: FileTreeNode[];
   selectedCommit: number;
   animationDuration?: number;
-  contributors?: Map<string, number>;
+  contributors: Map<string, number>;
 }
 
 interface SunburstState {
@@ -19,8 +21,6 @@ interface SunburstSettings {
   radius: number;
   margin: number;
   padding: number;
-  width: number;
-  height: number;
   variant: Variant;
   fullAngle: number;
   msBetweenIterations: number;
@@ -44,24 +44,21 @@ export default class Sunburst extends React.Component<SunburstProps, SunburstSta
   /** Angles of every node after the last update, by full path. The next animation starts there. */
   prevAngleMap!: Map<string | undefined, Angles>;
   prevIteration?: number;
-  initialized?: boolean;
-  performingInternalChange?: boolean;
 
   constructor(props: SunburstProps) {
     super(props);
     this.state = {};
   }
 
-  componentDidUpdate() {
-    if (!this.performingInternalChange) {
-      if (!!this.props.fileTreeHistory && this.props.fileTreeHistory.length > 0 && !this.initialized) {
-        this.initialized = true;
-        this.createChart();
-      } else if (this.initialized) {
-        this.update(this.props.fileTreeHistory![this.props.selectedCommit], this.props.selectedCommit);
-      }
+  componentDidMount() {
+    this.createChart();
+  }
+
+  componentDidUpdate(prevProps: SunburstProps) {
+    // Hovering also causes an update, but must not restart the animation.
+    if (prevProps.selectedCommit !== this.props.selectedCommit || prevProps.fileTreeHistory !== this.props.fileTreeHistory) {
+      this.update(this.props.fileTreeHistory[this.props.selectedCommit], this.props.selectedCommit);
     }
-    this.performingInternalChange = false;
   }
 
   createChart() {
@@ -72,19 +69,15 @@ export default class Sunburst extends React.Component<SunburstProps, SunburstSta
     this.settings.padding = 1;
 
     this.settings.contributorColors = {};
-    if (this.props.contributors) {
-      const contributorCount = this.props.contributors.size;
-      for (let i = 0; i < contributorCount; i++) {
-        this.settings.contributorColors[i] = `hsl(${(i * 360) / contributorCount},100%,50%)`;
-      }
+    const contributorCount = this.props.contributors.size;
+    for (let i = 0; i < contributorCount; i++) {
+      this.settings.contributorColors[i] = `hsl(${(i * 360) / contributorCount},100%,50%)`;
     }
     this.settings.contributionVisibilityDuration = 10;
     this.settings.msBetweenIterations = this.props.animationDuration ?? 500;
     this.settings.variant = 'sunburst' as Variant;
 
     this.settings.fullAngle = this.settings.variant === 'sunburst' ? 2 * Math.PI : Math.PI;
-    this.settings.width = 2 * this.settings.radius; // * (variant === 'sunburst' ? 1 : 2);
-    this.settings.height = 2 * this.settings.radius;
 
     const rotation = {
       sunburst: 0,
@@ -98,16 +91,13 @@ export default class Sunburst extends React.Component<SunburstProps, SunburstSta
       .attr('viewBox', [
         -this.settings.margin - this.settings.radius,
         -this.settings.margin - this.settings.radius,
-        this.settings.width,
-        this.settings.height,
-      ])
-      .attr('width', this.settings.width)
-      .attr('height', this.settings.height)
-      .attr('style', 'max-width: 100%; height: auto; height: intrinsic;');
+        2 * this.settings.radius,
+        2 * this.settings.radius,
+      ]);
 
     this.settings.color = d3.scaleSequential(d3.interpolate('#bbb', '#ccc'));
 
-    this.update(this.props.fileTreeHistory![0], 0);
+    this.update(this.props.fileTreeHistory[this.props.selectedCommit], this.props.selectedCommit);
   }
 
   update(data: FileTreeNode, iteration: number) {
@@ -115,8 +105,6 @@ export default class Sunburst extends React.Component<SunburstProps, SunburstSta
     hierarchy.sum((d) => Math.max(0, d.size ?? 0));
 
     const root = d3.partition<FileTreeNode>().size([this.settings.fullAngle, this.settings.radius])(hierarchy);
-
-    root.children!.forEach((child: ArcNode & { index?: number }, i) => (child.index = i));
 
     if (this.prevIteration == null || iteration !== this.prevIteration + 1) {
       this.svg.selectAll('.fileArc').remove();
@@ -131,7 +119,6 @@ export default class Sunburst extends React.Component<SunburstProps, SunburstSta
       .attr('class', 'fileArc')
       .merge(cell)
       .on('mouseover', (_e, d) => {
-        this.performingInternalChange = true;
         this.setState({
           selectedFile: d.data?.fullPath,
         });
@@ -175,12 +162,12 @@ export default class Sunburst extends React.Component<SunburstProps, SunburstSta
 
   render() {
     return (
-      <div>
+      <div className={styles.sunburst}>
         <svg
           ref={(svg) => {
             this.chartRef = svg;
           }}></svg>
-        <div className="fileName">{this.state.selectedFile}</div>
+        <div className={styles.singleLine}>{this.state.selectedFile}</div>
       </div>
     );
   }

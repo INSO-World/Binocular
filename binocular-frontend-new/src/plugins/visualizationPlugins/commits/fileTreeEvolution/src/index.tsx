@@ -29,6 +29,7 @@ const FileTreeEvolution: VisualizationPlugin<FileTreeEvolutionSettings, CommitWi
   metadata: {
     category: VisualizationPluginMetadataCategory.Commits,
     recommended: false,
+    defaultSize: [16, 16],
     // TODO: add a description. Without one, the menu shows no info button for the visualization.
     // Only the Binocular backend provides the line counts that determine the size of the files.
     compatibility: { binocularBackend: true, githubAPI: false, mockData: false, pouchDB: false, github: true, gitlab: true },

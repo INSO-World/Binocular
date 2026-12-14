@@ -1,6 +1,6 @@
 import React from 'react';
 
-import Icon from '../../../components/icon';
+import { Icon } from '../../../../../../components/icon';
 import styles from './fileTreeEvolution.module.scss';
 import type { CommitWithFileChanges } from '../../../../../interfaces/dataPluginInterfaces/dataPluginCommits';
 
@@ -22,25 +22,25 @@ export default class CommitSlider extends React.Component<CommitSliderProps> {
     const selectedCommit = this.props.selectedCommit;
     return (
       <div className={styles.commitSlider}>
-        <label htmlFor="commits">Commits: {commits.length > 0 ? `${selectedCommit + 1} / ${commits.length}` : ''}</label>
+        <span>Commits: {commits.length > 0 ? `${selectedCommit + 1} / ${commits.length}` : ''}</span>
         <div className={styles.sliderRow}>
           <button
-            className="button is-small"
+            className="btn btn-sm"
             title={this.props.playing ? 'Pause' : 'Play'}
             disabled={commits.length === 0}
             onClick={() => this.props.onTogglePlay()}>
-            {/* key forces a remount: Font Awesome replaces the <i> with an SVG, so a class change alone would not update it */}
-            <Icon key={this.props.playing ? 'pause' : 'play'} name={this.props.playing ? 'pause' : 'play'} />
+            <Icon name={this.props.playing ? 'pause' : 'play'} />
           </button>
           <input
-            id="commits"
+            aria-label="Selected commit"
+            className="range range-primary range-xs"
             type="range"
             min="0"
             max={Math.max(0, commits.length - 1)}
             value={selectedCommit}
             onChange={(e) => this.changeCommit(e.target.value)}></input>
         </div>
-        <span>{commits.length > selectedCommit ? commits[selectedCommit].message : ''}</span>
+        <span className={styles.singleLine}>{commits.length > selectedCommit ? commits[selectedCommit].message : ''}</span>
       </div>
     );
   }
