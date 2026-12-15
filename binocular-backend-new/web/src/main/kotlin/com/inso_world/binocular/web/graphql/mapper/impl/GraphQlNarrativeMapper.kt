@@ -63,6 +63,7 @@ class GraphQlNarrativeMapper {
             timestamp = event.timestamp,
             title = event.title,
             actor = event.actor,
+            actorId = event.actorId,
             modules = event.modules,
             relatedEntityKeys = event.relatedEntities.map { it.key },
             webUrl = event.webUrl,

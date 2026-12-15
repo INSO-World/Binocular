@@ -3,23 +3,34 @@ import type {
   DataPluginNarrativeEventType,
   DataPluginNarrativeSegment,
 } from '../../../../../interfaces/dataPluginInterfaces/dataPluginNarratives.ts';
+import type { AuthorType } from '../../../../../../types/data/authorType.ts';
 import { eventTypeStyles } from './utilities.ts';
 
 /**
- * Which events of the narrative are shown. Within a dimension any value matches, the dimensions must all match.
+ * Which events of the narrative are shown, as chosen in the narrative itself. Within a dimension any value matches,
+ * the dimensions must all match. Who caused the events is chosen in Binocular's global author list, see {@link AuthorSelection}.
  */
 export interface NarrativeFilter {
   /** event types to show, all of them by default */
   types: DataPluginNarrativeEventType[];
-  /** actors whose events are shown, everyone if empty */
-  persons: string[];
   /** modules whose events are shown, all if empty */
   modules: string[];
 }
 
+/**
+ * The authors chosen in Binocular's global author list, as ids to match against the actor ids of the events.
+ * Developers are identified by their git signature, like in the other visualizations.
+ */
+export interface AuthorSelection {
+  /** git signatures of the chosen developers, matched against VCS events */
+  signatures: Set<string>;
+  /** ids of the accounts assigned to the chosen developers, matched against ITS and CI events */
+  accountIds: Set<string>;
+}
+
 export const allEventTypes = Object.keys(eventTypeStyles) as DataPluginNarrativeEventType[];
 
-export const noFilter: NarrativeFilter = { types: allEventTypes, persons: [], modules: [] };
+export const noFilter: NarrativeFilter = { types: allEventTypes, modules: [] };
 
 export interface FilterOption {
   value: string;
@@ -28,35 +39,57 @@ export interface FilterOption {
 }
 
 /**
- * Whether the filter hides any event.
+ * Whether the filter of the narrative hides any event.
  */
 export function isFilterActive(filter: NarrativeFilter): boolean {
-  return filter.types.length < allEventTypes.length || filter.persons.length > 0 || filter.modules.length > 0;
+  return filter.types.length < allEventTypes.length || filter.modules.length > 0;
 }
 
 /**
- * Whether an event passes the filter. Events without an actor fail a person filter, events without modules a module filter.
+ * Turns Binocular's global author list into the ids to filter the events by.
+ * Authors merged into another one carry its selection, so they need no special treatment.
+ * Returns `null`, meaning that nothing is filtered, if every author is chosen or the list is not loaded.
  */
-export function matchesFilter(event: DataPluginNarrativeEvent, filter: NarrativeFilter): boolean {
+export function authorSelectionOf(authors: AuthorType[] | undefined): AuthorSelection | null {
+  if (authors === undefined || authors.every((author) => author.selected)) {
+    return null;
+  }
+  const chosen = authors.filter((author) => author.selected);
+  return {
+    signatures: new Set(chosen.map((author) => author.user.gitSignature)),
+    accountIds: new Set(chosen.flatMap((author) => (author.user.account ? [String(author.user.account.id)] : []))),
+  };
+}
+
+/**
+ * Whether an event passes the filter and was caused by one of the chosen authors.
+ * Events without modules fail a module filter. While authors are filtered, events whose actor is unknown or not assigned to
+ * any chosen author fail, e.g. closed issues or builds triggered by an account that is assigned to nobody.
+ */
+export function matchesFilter(event: DataPluginNarrativeEvent, filter: NarrativeFilter, authors: AuthorSelection | null = null): boolean {
   return (
     filter.types.includes(event.type) &&
-    (filter.persons.length === 0 || (event.actor !== null && filter.persons.includes(event.actor))) &&
-    (filter.modules.length === 0 || event.modules.some((module) => filter.modules.includes(module)))
+    (filter.modules.length === 0 || event.modules.some((module) => filter.modules.includes(module))) &&
+    (authors === null || (event.actorId !== null && (event.source === 'VCS' ? authors.signatures : authors.accountIds).has(event.actorId)))
   );
 }
 
 /**
- * Keeps only the events that pass the filter and derives key figures, actors and top module from them again,
- * the same way the backend does. The summary stays the one of the whole segment, as it is written by the backend.
- * Segments are kept even if no event passes, so that the timeline does not change its shape.
- * Without an active filter the segments are returned as they are.
+ * Keeps only the events that pass the filter and were caused by the chosen authors, and derives key figures, actors and
+ * top module from them again, the same way the backend does. The summary stays the one of the whole segment, as it is
+ * written by the backend. Segments are kept even if no event passes, so that the timeline does not change its shape.
+ * Without an active filter and author selection the segments are returned as they are.
  */
-export function applyFilter(segments: DataPluginNarrativeSegment[], filter: NarrativeFilter): DataPluginNarrativeSegment[] {
-  if (!isFilterActive(filter)) {
+export function applyFilter(
+  segments: DataPluginNarrativeSegment[],
+  filter: NarrativeFilter,
+  authors: AuthorSelection | null = null,
+): DataPluginNarrativeSegment[] {
+  if (!isFilterActive(filter) && authors === null) {
     return segments;
   }
   return segments.map((segment) => {
-    const events = segment.events.filter((event) => matchesFilter(event, filter));
+    const events = segment.events.filter((event) => matchesFilter(event, filter, authors));
     const count = (type: DataPluginNarrativeEventType) => events.filter((event) => event.type === type).length;
     return {
       ...segment,
@@ -72,17 +105,6 @@ export function applyFilter(segments: DataPluginNarrativeSegment[], filter: Narr
       buildsFailed: count('BUILD_FAILED'),
     };
   });
-}
-
-/**
- * Everyone who caused an event in the narrative, alphabetically, with their number of events.
- * Selected persons that are no longer part of the narrative are kept with 0 events, so that they can be deselected.
- */
-export function personOptions(segments: DataPluginNarrativeSegment[], selected: string[]): FilterOption[] {
-  return optionsOf(
-    segments.flatMap((segment) => segment.events.flatMap((event) => (event.actor === null ? [] : [event.actor]))),
-    selected,
-  );
 }
 
 /**

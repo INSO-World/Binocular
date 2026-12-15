@@ -1217,6 +1217,7 @@ File indices are assigned in alphabetical order within each category.
 | U58.3 | Cuts the mocked history into consecutive weeks starting on Monday | year 2024, `'WEEK'` | 11 segments from 2024-05-27, each 7 days, 12 events in total |
 | U58.4 | Only includes events inside the requested period | August 2024 | one segment with the four August events |
 | U58.5 | Returns an empty array for a period without events | year 2023 | `[]` |
+| U58.6 | Gives every event with an actor the git signature of the mocked user or the id of the mocked account of that tester | year 2024, `'MONTH'` | commits and merges `tester@github.com` / `tester2@github.com`; issues and builds `1` / `2`; no actor `null` |
 
 ---
 
@@ -1244,15 +1245,18 @@ File indices are assigned in alphabetical order within each category.
 
 | # | Description | Input | Expected |
 |---|---|---|---|
-| U60.1 | Is active as soon as it hides an event type, or chooses persons or modules | `noFilter`; without `MERGE`; person; module | `false`; then `true` each |
-| U60.2 | Lets an event pass if its type, actor and modules all match, any value within a dimension | commit by Alice in `src`, `docs` | passes no filter, `persons: [Bob, Alice]`, `modules: [docs]`; fails `types: [MERGE]`, `persons: [Bob]`, `modules: [test]`, Alice with `test` |
-| U60.3 | Never lets events without actor pass a person filter, nor events without modules a module filter | closed issue without actor and modules | passes no filter; fails person and module filter |
-| U60.4 | Returns the segments unchanged without an active filter | `noFilter` | same array instance |
-| U60.5 | Keeps only the matching events and derives the key figures from them, but keeps the summary | five events, person Alice | four events; counts 1, 1, 1, 0, 0, 1; summary and start unchanged |
+| U60.1 | Is active as soon as it hides an event type or chooses modules | `noFilter`; without `MERGE`; module | `false`; then `true` each |
+| U60.2 | Lets an event pass if its type, modules and author all match, any value within a dimension | commit by Alice in `src`, `docs` | passes no filter, `modules: [docs]`, only Alice; fails `types: [MERGE]`, `modules: [test]`, only Bob, only Alice with `test` |
+| U60.3 | Never lets events without actor pass an author selection, nor events without modules a module filter | closed issue without actor and modules | passes no filter; fails author selection and module filter |
+| U60.4 | Returns the segments unchanged without an active filter and author selection | `noFilter`, no / `null` / Alice's selection | same array instance twice, then a new one |
+| U60.5 | Keeps only the matching events and derives the key figures from them, but keeps the summary | five events, only Alice (user and account) | four events; counts 1, 1, 1, 0, 0, 1; summary and start unchanged |
 | U60.6 | Orders the actors by their events like the backend, alphabetically by code point on a tie | Alice twice, `bob`, `Carol`, one without actor | `Alice`, `Carol`, `bob` |
 | U60.7 | Takes the top module from commits and merges only, alphabetically on a tie, and none without them | commits and merge in `ui`/`src`, build in `docs` | `src`; `ui` on a tie with `src`; `null` for builds only |
-| U60.8 | Keeps a segment without matching events, with no actors and no top module | person Bob, only Alice's commit | no events, no actors, top module `null`, 0 commits |
-| U60.9 | Offers persons and modules alphabetically with their number of events, keeping chosen ones that are gone | two segments; chosen `Carol`, `ui` | `Alice` 2, `bob` 1 (+ `Carol` 0); `docs` 1, `src` 3, `ui` 0 |
+| U60.8 | Keeps a segment without matching events, with no actors and no top module | only Bob, only Alice's commit | no events, no actors, top module `null`, 0 commits |
+| U60.9 | Offers modules alphabetically with their number of events, keeping chosen ones that are gone | two segments; none chosen, then `ui` | `docs` 1, `src` 2 (+ `ui` 0) |
+| U60.10 | Filters no author while the author list is missing or every author is chosen | `undefined`; `[]`; two chosen authors | `null` each |
+| U60.11 | Takes the git signatures of the chosen authors and the ids of the accounts assigned to them | Alice with account, Alice's second signature without, Bob not chosen; user ids are legacy ids | signatures of both Alice entries; accounts `account-alice` |
+| U60.12 | Matches commits and merges by git signature, issues and builds by account id | the same id only among signatures, then only among accounts | merge passes by signature only; build and issue by account only |
 
 ---
 
@@ -2098,7 +2102,7 @@ All 11 child components mocked with `data-testid` stubs. No Redux required. Test
 **File**: `src/test/component/historyNarrative/narrativeTimeline.test.tsx`
 **Source**: `src/plugins/visualizationPlugins/narrative/historyNarrative/src/chart/narrativeTimeline.tsx`
 
-Rendered with segments as props; the selected segment and the followed entity are local state. The filter is passed in by the caller (`chart.tsx`), so C41.1–C41.15 render the timeline in a small wrapper that keeps the filter state like `chart.tsx` does. No Redux required.
+Rendered with segments as props; the selected segment and the followed entity are local state. The filter and the author selection are passed in by the caller (`chart.tsx`), so all tests except C41.16 render the timeline in a small wrapper that keeps the filter state like `chart.tsx` does and passes the authors chosen in the global author list. No Redux required.
 
 | # | Description | Setup | Expected |
 |---|---|---|---|
@@ -2113,11 +2117,12 @@ Rendered with segments as props; the selected segment and the followed entity ar
 | C41.9 | Follows a related entity into the segment that tells about it and highlights its events | August selected; click `Commit a1` | details for June; only the commit is focused |
 | C41.10 | Stays in the selected segment if it tells about the followed entity and outlines all segments that do | June selected; click `Issue #1` | details stay on June; June and August outlined, July not |
 | C41.11 | Closes the details when the reloaded narrative no longer has the selected segment | June selected; rerender with August only | no details |
-| C41.12 | Narrows bars, actors and details to the chosen person and says how many events are shown | choose Bob in Persons | June: `1 issues opened`, `0 commits`, `Whole segment:` summary, `1 of 2 events shown.`, `Most active: Bob`, no top module; details list 1 event |
-| C41.13 | Mutes segments without matching events, keeps quiet ones as they are, and shows all again on reset | choose Bob; click `Reset filters` | August `No matching events.` and no button; July `No activity.`; after reset August summary again, no `events shown` |
+| C41.12 | Narrows bars, actors and details to the chosen authors and says how many events are shown | only Bob chosen | `Authors filtered`; June: `1 issues opened`, `0 commits`, `Whole segment:` summary, `1 of 2 events shown.`, `Most active: Bob`, no top module; details list 1 event |
+| C41.13 | Mutes segments without matching events, keeps quiet ones as they are, and shows all again with all authors | only Bob chosen, then all authors | August `No matching events.` and no button; July `No activity.`; then August summary again, no `events shown` |
 | C41.14 | Hides the events of a type switched off in the legend | click `Issues closed` in the legend | August `No matching events.`; June `2 of 2 events shown.` |
-| C41.15 | Closes the details when the filter removes all events of the selected segment | August selected; choose Bob | no details |
-| C41.16 | Shows the segments as filtered by the filter it is given and reports changes of it | filter with person Bob passed in; click `Reset filters` | June `1 of 2 events shown.`; `onFilterChange` called with no filter |
+| C41.15 | Closes the details when the authors chosen remove all events of the selected segment | August selected; then only Bob chosen | no details |
+| C41.16 | Shows the segments as filtered by the filter it is given and reports changes of it | filter without `Issues opened` passed in; click `Reset filters` | June `1 of 2 events shown.`; `onFilterChange` called with no filter |
+| C41.17 | Keeps the authors chosen in the Authors tab when its own filters are reset | only Bob chosen; hide `Issues opened`; click `Reset filters` | June `No matching events.`, then `1 of 2 events shown.`; August still `No matching events.` |
 
 ---
 
@@ -2143,16 +2148,18 @@ Dumb component, rendered with a (filtered) segment, its event count without filt
 **File**: `src/test/component/historyNarrative/narrativeFilterBar.test.tsx`
 **Source**: `src/plugins/visualizationPlugins/narrative/historyNarrative/src/chart/narrativeFilterBar.tsx`
 
-Dumb component, rendered with a filter, person and module options and a `vi.fn()` `onChange`. No Redux required; without DaisyUI CSS the dropdown lists are always in the DOM.
+Dumb component, rendered with a filter, module options, whether authors are filtered and a `vi.fn()` `onChange`. No Redux required; without DaisyUI CSS the dropdown lists are always in the DOM.
 
 | # | Description | Setup | Expected |
 |---|---|---|---|
 | C43.1 | Switches event types through the legend | merges hidden; click Commits, then Merges | Commits pressed, Merges not; `onChange` without `COMMIT`, then with `MERGE` again |
-| C43.2 | Lists persons and modules with their number of events | Alice 12, bob 3; two modules | person list `Alice12`, `bob3`; two module checkboxes |
-| C43.3 | Adds and removes persons and modules with their checkboxes | Alice chosen; click bob, Alice, docs | Alice checked; `onChange` with `[Alice, bob]`, `[]`, then module `docs` |
-| C43.4 | Shows how many persons and modules are chosen | two persons chosen | buttons `Persons (2)` and `Modules` |
-| C43.5 | Offers a reset only while a filter is active | `noFilter` | no `Reset filters` |
-| C43.6 | Resets all filters at once | types, person and module chosen; click `Reset filters` | `onChange(noFilter)` |
+| C43.2 | Lists modules with their number of events and has no person filter of its own | `docs` 2, `src` 13 | module list `docs2`, `src13`; no `Persons` button |
+| C43.3 | Adds and removes modules with their checkboxes | `docs` chosen; click `src`, `docs` | `docs` checked; `onChange` with `[docs, src]`, then `[]` |
+| C43.4 | Shows how many modules are chosen | two modules chosen | button `Modules (2)` |
+| C43.5 | Offers a reset only while a filter of its own is active | `noFilter`, authors filtered | no `Reset filters` |
+| C43.6 | Resets all filters at once | types and module chosen; click `Reset filters` | `onChange(noFilter)` |
+| C43.7 | Says when the authors chosen in the Authors tab narrow down the events | authors filtered | `Authors filtered` |
+| C43.8 | Says nothing about authors while all of them are shown | authors not filtered | no `Authors filtered` |
 
 ---
 

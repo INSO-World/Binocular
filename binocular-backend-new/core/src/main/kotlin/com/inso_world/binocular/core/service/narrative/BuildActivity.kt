@@ -24,6 +24,7 @@ import java.time.LocalDateTime
  *     timestamp = LocalDateTime.of(2025, 3, 14, 10, 31),
  *     title = "#431: Add resolver",
  *     actor = "janedoe",
+ *     actorId = "815",
  *     commitShas = listOf("a1b2c3d4"),
  *     webUrl = "https://example.com/actions/runs/982",
  * )
@@ -34,6 +35,7 @@ import java.time.LocalDateTime
  * @property timestamp When the build was created (UTC).
  * @property title The display title of the build run, or `null` if the platform provides none.
  * @property actor Display name of who triggered the build, or `null` if unknown.
+ * @property actorId Key of the account that triggered the build, or `null` if it is not a known account.
  * @property commitShas Full SHAs of the commits the build is linked to.
  * @property webUrl Link to the build on the CI platform, or `null` if unknown.
  * @see NarrativeInfrastructurePort.findBuildActivities
@@ -44,6 +46,7 @@ data class BuildActivity(
     val timestamp: LocalDateTime,
     val title: String?,
     val actor: String?,
+    val actorId: String?,
     val commitShas: List<String>,
     val webUrl: String?,
 )

@@ -188,8 +188,8 @@ class NarrativeService(
      * @param commit The commit; two or more parents make it a merge.
      * @param modules The modules the commit touched.
      * @param buildIds The ids of the builds that belong to the commit.
-     * @return A commit or merge event titled with the first line of the commit message and related to
-     *   the commit's issues and builds.
+     * @return A commit or merge event by the commit's author, titled with the first line of the commit
+     *   message and related to the commit's issues and builds.
      */
     private fun commitEvent(
         commit: CommitActivity,
@@ -206,6 +206,7 @@ class NarrativeService(
                 .orEmpty()
                 .trim(),
         actor = commit.author,
+        actorId = commit.authorId,
         modules = modules,
         relatedEntities =
             commit.issueNumbers.distinct().map { NarrativeEntityRef(NarrativeSource.ITS, it.toString()) } +
@@ -221,7 +222,7 @@ class NarrativeService(
      * @param issue The issue.
      * @param commitShas The SHAs of the commits that refer to the issue.
      * @param modules The modules of those commits.
-     * @return The opened event and, if the issue is closed, the closed event.
+     * @return The opened event by the issue's author and, if the issue is closed, the closed event.
      */
     private fun issueEvents(
         issue: IssueActivity,
@@ -235,11 +236,20 @@ class NarrativeService(
                 timestamp = issue.createdAt,
                 title = issue.title,
                 actor = issue.author,
+                actorId = issue.authorId,
                 modules = modules,
                 relatedEntities = commitShas.map { NarrativeEntityRef(NarrativeSource.VCS, it) },
                 webUrl = issue.webUrl,
             )
-        val closed = issue.closedAt?.let { opened.copy(type = NarrativeEventType.ISSUE_CLOSED, timestamp = it, actor = null) }
+        val closed =
+            issue.closedAt?.let {
+                opened.copy(
+                    type = NarrativeEventType.ISSUE_CLOSED,
+                    timestamp = it,
+                    actor = null,
+                    actorId = null
+                )
+            }
         return listOfNotNull(opened, closed)
     }
 
@@ -249,7 +259,8 @@ class NarrativeService(
      * @param build A build whose status maps to an event type.
      * @param commitShas The SHAs of the commits the build belongs to.
      * @param modules The modules of those commits.
-     * @return A succeeded or failed event titled with the build's title or, if it has none, its id.
+     * @return A succeeded or failed event by the build's actor, titled with the build's title or, if it
+     *   has none, its id.
      */
     private fun buildEvent(
         build: BuildActivity,
@@ -261,6 +272,7 @@ class NarrativeService(
         timestamp = build.timestamp,
         title = build.title?.takeIf { it.isNotBlank() } ?: "Build ${build.id}",
         actor = build.actor,
+        actorId = build.actorId,
         modules = modules,
         relatedEntities = commitShas.map { NarrativeEntityRef(NarrativeSource.VCS, it) },
         webUrl = build.webUrl,

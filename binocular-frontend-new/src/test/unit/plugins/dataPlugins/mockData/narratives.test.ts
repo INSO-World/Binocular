@@ -62,4 +62,16 @@ describe('mockData narratives', () => {
   it('U58.5 returns an empty array for a period without events', async () => {
     expect(await narratives.getAll('2023-01-01T00:00:00.000Z', '2023-12-31T23:59:59.000Z', 'MONTH')).toEqual([]);
   });
+
+  it('U58.6 gives every event with an actor the git signature of the mocked user or the id of the mocked account of that tester', async () => {
+    const events = (await narratives.getAll(FROM, TO, 'MONTH')).flatMap((segment) => segment.events);
+    const vcs = events.filter((event) => event.source === 'VCS' && event.actor !== null);
+    const others = events.filter((event) => event.source !== 'VCS' && event.actor !== null);
+
+    vcs.forEach((event) => expect(event.actorId).toBe(event.actor === 'Tester One' ? 'tester@github.com' : 'tester2@github.com'));
+    others.forEach((event) => expect(event.actorId).toBe(event.actor === 'Tester One' ? '1' : '2'));
+    expect(vcs.length).toBeGreaterThan(0);
+    expect(others.length).toBeGreaterThan(0);
+    events.filter((event) => event.actor === null).forEach((event) => expect(event.actorId).toBeNull());
+  });
 });

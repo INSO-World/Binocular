@@ -1,7 +1,7 @@
 import * as d3 from 'd3';
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import type { DataPluginNarrativeSegment } from '../../../../../interfaces/dataPluginInterfaces/dataPluginNarratives.ts';
-import { applyFilter, isFilterActive, moduleOptions, type NarrativeFilter, personOptions } from '../utilities/filter.ts';
+import { applyFilter, type AuthorSelection, isFilterActive, moduleOptions, type NarrativeFilter } from '../utilities/filter.ts';
 import { activityOf, findSegmentOf, formatActors, formatSegmentPeriod, isAbout, maxActivity } from '../utilities/utilities.ts';
 import { NarrativeFilterBar } from './narrativeFilterBar.tsx';
 import { SegmentDetails } from './segmentDetails.tsx';
@@ -14,12 +14,14 @@ const barAreaHeight = 48;
  * Horizontal, scrollable timeline with one card per segment in chronological order.
  * Segments without events stay visible as narrow cards, so that quiet periods show up in the story.
  * Clicking a segment with events opens its details beside the timeline.
- * The filters above the timeline narrow down the events by type, person and module. Their state is kept by the caller,
- * so that it survives a reload of the segments, during which the timeline is not shown.
+ * The filters above the timeline narrow down the events by type and module, the authors chosen in Binocular's global author list
+ * by who caused them. The filter state is kept by the caller, so that it survives a reload of the segments, during which the
+ * timeline is not shown.
  */
 export const NarrativeTimeline = (props: {
   segments: DataPluginNarrativeSegment[];
   filter: NarrativeFilter;
+  authors: AuthorSelection | null;
   onFilterChange: (filter: NarrativeFilter) => void;
 }) => {
   const filter = props.filter;
@@ -29,8 +31,8 @@ export const NarrativeTimeline = (props: {
   const scrollerRef = useRef<HTMLDivElement>(null);
 
   // Same order and starts as props.segments, only with the events that pass the filter
-  const segments = useMemo(() => applyFilter(props.segments, filter), [props.segments, filter]);
-  const filterActive = isFilterActive(filter);
+  const segments = useMemo(() => applyFilter(props.segments, filter, props.authors), [props.segments, filter, props.authors]);
+  const filterActive = isFilterActive(filter) || props.authors !== null;
 
   // A reload or a filter can remove all events of the selected segment, then the selection is gone
   const selectedIndex = segments.findIndex((segment) => segment.start === selectedStart && segment.events.length > 0);
@@ -66,7 +68,7 @@ export const NarrativeTimeline = (props: {
     <div className={'w-full h-full flex flex-col text-xs'}>
       <NarrativeFilterBar
         filter={filter}
-        persons={personOptions(props.segments, filter.persons)}
+        authorsFiltered={props.authors !== null}
         modules={moduleOptions(props.segments, filter.modules)}
         onChange={props.onFilterChange}
       />

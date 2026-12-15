@@ -32,6 +32,7 @@ internal class NarrativeTest : BaseInfrastructureSpringTest() {
         assertAll(
             { assertThat(commit.message).isEqualTo(commit1.message) },
             { assertThat(commit.author).isEqualTo(commit1.author.name) },
+            { assertThat(commit.authorId).isEqualTo(commit1.author.gitSignature) },
             { assertThat(commit.parentCount).isZero() },
             { assertThat(commit.filePaths).containsExactly(TestDataProvider.testFiles[0].path) },
             { assertThat(commit.issueNumbers).containsExactly(TestDataProvider.testIssues[0].platformIid) },
@@ -68,7 +69,7 @@ internal class NarrativeTest : BaseInfrastructureSpringTest() {
         )
     }
 
-    /** Build 1 is seeded for commit 1, build 2 has no commit link. */
+    /** Build 1 is seeded for commit 1 by user1, build 2 has no commit link and is by user2. */
     @Test
     fun `build activities carry status, actor and linked commits`() {
         // When
@@ -79,6 +80,8 @@ internal class NarrativeTest : BaseInfrastructureSpringTest() {
             { assertThat(builds.keys).containsExactlyInAnyOrder("1", "2") },
             { assertThat(builds.getValue("1").status).isEqualTo("success") },
             { assertThat(builds.getValue("1").actor).isEqualTo("User One") },
+            { assertThat(builds.getValue("1").actorId).isNotBlank() },
+            { assertThat(builds.getValue("2").actorId).isNotBlank().isNotEqualTo(builds.getValue("1").actorId) },
             { assertThat(builds.getValue("1").commitShas).containsExactly(commit1.sha) },
             { assertThat(builds.getValue("2").status).isEqualTo("failed") },
             { assertThat(builds.getValue("2").commitShas).isEmpty() },

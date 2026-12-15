@@ -26,6 +26,7 @@ internal class GraphQlNarrativeMapperTest : BaseUnitTest() {
         type: NarrativeEventType,
         minute: Long,
         actor: String? = null,
+        actorId: String? = null,
         relatedEntities: List<NarrativeEntityRef> = emptyList(),
     ) = NarrativeEvent(
         type = type,
@@ -33,6 +34,7 @@ internal class GraphQlNarrativeMapperTest : BaseUnitTest() {
         timestamp = start.plusMinutes(minute),
         title = "title $minute",
         actor = actor,
+        actorId = actorId,
         modules = listOf("web"),
         relatedEntities = relatedEntities,
         webUrl = "https://example.org/$minute",
@@ -73,7 +75,7 @@ internal class GraphQlNarrativeMapperTest : BaseUnitTest() {
     fun `given an event with related entities, when mapping, then entities are flattened to their keys`() {
         // Given
         val related = listOf(NarrativeEntityRef(NarrativeSource.ITS, "101"), NarrativeEntityRef(NarrativeSource.CI, "7"))
-        val commit = event(NarrativeEventType.COMMIT, minute = 5, actor = "Ada", relatedEntities = related)
+        val commit = event(NarrativeEventType.COMMIT, minute = 5, actor = "Ada", actorId = "42", relatedEntities = related)
         val segment = NarrativeSegment(NarrativeGranularity.WEEK, start, start.plusWeeks(1), listOf(commit))
 
         // When
@@ -88,6 +90,7 @@ internal class GraphQlNarrativeMapperTest : BaseUnitTest() {
             { assertThat(dto.timestamp).isEqualTo(start.plusMinutes(5)) },
             { assertThat(dto.title).isEqualTo("title 5") },
             { assertThat(dto.actor).isEqualTo("Ada") },
+            { assertThat(dto.actorId).isEqualTo("42") },
             { assertThat(dto.modules).containsExactly("web") },
             { assertThat(dto.relatedEntityKeys).containsExactly("ITS:101", "CI:7") },
             { assertThat(dto.webUrl).isEqualTo("https://example.org/5") },

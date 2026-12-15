@@ -8,18 +8,14 @@ import {
   noFilter,
 } from '../../../plugins/visualizationPlugins/narrative/historyNarrative/src/utilities/filter.ts';
 
-const persons = [
-  { value: 'Alice', count: 12 },
-  { value: 'bob', count: 3 },
-];
 const modules = [
   { value: 'docs', count: 2 },
   { value: 'src', count: 13 },
 ];
 
-function renderBar(filter: NarrativeFilter = noFilter) {
+function renderBar(filter: NarrativeFilter = noFilter, authorsFiltered = false) {
   const onChange = vi.fn();
-  render(<NarrativeFilterBar filter={filter} persons={persons} modules={modules} onChange={onChange} />);
+  render(<NarrativeFilterBar filter={filter} authorsFiltered={authorsFiltered} modules={modules} onChange={onChange} />);
   return onChange;
 }
 
@@ -42,50 +38,55 @@ describe('NarrativeFilterBar', () => {
     );
   });
 
-  it('C43.2 lists persons and modules with their number of events', () => {
+  it('C43.2 lists modules with their number of events and has no person filter of its own', () => {
     renderBar();
 
-    const personList = screen.getByRole('list', { name: 'Persons' });
     expect(
-      within(personList)
+      within(screen.getByRole('list', { name: 'Modules' }))
         .getAllByRole('listitem')
         .map((item) => item.textContent),
-    ).toEqual(['Alice12', 'bob3']);
-    expect(within(screen.getByRole('list', { name: 'Modules' })).getAllByRole('checkbox')).toHaveLength(2);
+    ).toEqual(['docs2', 'src13']);
+    expect(screen.queryByRole('button', { name: /Persons/ })).toBeNull();
   });
 
-  it('C43.3 adds and removes persons and modules with their checkboxes', () => {
-    const onChange = renderBar({ ...noFilter, persons: ['Alice'] });
+  it('C43.3 adds and removes modules with their checkboxes', () => {
+    const onChange = renderBar({ ...noFilter, modules: ['docs'] });
 
-    const personList = screen.getByRole('list', { name: 'Persons' });
-    expect(within(personList).getByLabelText(/Alice/)).toBeChecked();
+    const moduleList = screen.getByRole('list', { name: 'Modules' });
+    expect(within(moduleList).getByLabelText(/docs/)).toBeChecked();
 
-    fireEvent.click(within(personList).getByLabelText(/bob/));
-    expect(onChange).toHaveBeenLastCalledWith({ ...noFilter, persons: ['Alice', 'bob'] });
+    fireEvent.click(within(moduleList).getByLabelText(/src/));
+    expect(onChange).toHaveBeenLastCalledWith({ ...noFilter, modules: ['docs', 'src'] });
 
-    fireEvent.click(within(personList).getByLabelText(/Alice/));
-    expect(onChange).toHaveBeenLastCalledWith({ ...noFilter, persons: [] });
-
-    fireEvent.click(within(screen.getByRole('list', { name: 'Modules' })).getByLabelText(/docs/));
-    expect(onChange).toHaveBeenLastCalledWith({ ...noFilter, persons: ['Alice'], modules: ['docs'] });
+    fireEvent.click(within(moduleList).getByLabelText(/docs/));
+    expect(onChange).toHaveBeenLastCalledWith({ ...noFilter, modules: [] });
   });
 
-  it('C43.4 shows how many persons and modules are chosen', () => {
-    renderBar({ ...noFilter, persons: ['Alice', 'bob'] });
+  it('C43.4 shows how many modules are chosen', () => {
+    renderBar({ ...noFilter, modules: ['docs', 'src'] });
 
-    expect(screen.getByRole('button', { name: 'Persons (2)' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Modules' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Modules (2)' })).toBeInTheDocument();
   });
 
-  it('C43.5 offers a reset only while a filter is active', () => {
-    renderBar();
+  it('C43.5 offers a reset only while a filter of its own is active', () => {
+    renderBar(noFilter, true);
     expect(screen.queryByRole('button', { name: 'Reset filters' })).toBeNull();
   });
 
   it('C43.6 resets all filters at once', () => {
-    const onChange = renderBar({ types: ['COMMIT'], persons: ['Alice'], modules: ['src'] });
+    const onChange = renderBar({ types: ['COMMIT'], modules: ['src'] });
 
     fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
     expect(onChange).toHaveBeenCalledWith(noFilter);
+  });
+
+  it('C43.7 says when the authors chosen in the Authors tab narrow down the events', () => {
+    renderBar(noFilter, true);
+    expect(screen.getByText('Authors filtered')).toBeInTheDocument();
+  });
+
+  it('C43.8 says nothing about authors while all of them are shown', () => {
+    renderBar();
+    expect(screen.queryByText('Authors filtered')).toBeNull();
   });
 });

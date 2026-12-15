@@ -50,6 +50,7 @@ class NarrativeEventModelTest {
         // Then
         assertAll(
             { assertThat(event.actor).isNull() },
+            { assertThat(event.actorId).isNull() },
             { assertThat(event.modules).isEmpty() },
             { assertThat(event.relatedEntities).isEmpty() },
             { assertThat(event.webUrl).isNull() },
@@ -67,6 +68,7 @@ class NarrativeEventModelTest {
                 timestamp = timestamp,
                 title = "Add resolver",
                 actor = "Jane Doe",
+                actorId = "Jane Doe <jane@example.com>",
                 modules = listOf("web"),
                 relatedEntities = listOf(issueEntity),
                 webUrl = "https://example.org/commit/a1b2c3d",
@@ -76,6 +78,7 @@ class NarrativeEventModelTest {
         assertAll(
             { assertThat(event.title).isEqualTo("Add resolver") },
             { assertThat(event.actor).isEqualTo("Jane Doe") },
+            { assertThat(event.actorId).isEqualTo("Jane Doe <jane@example.com>") },
             { assertThat(event.modules).containsExactly("web") },
             { assertThat(event.relatedEntities).containsExactly(issueEntity) },
             { assertThat(event.webUrl).isEqualTo("https://example.org/commit/a1b2c3d") },

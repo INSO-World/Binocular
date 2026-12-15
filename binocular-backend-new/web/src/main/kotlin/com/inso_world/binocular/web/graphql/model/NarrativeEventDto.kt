@@ -22,6 +22,8 @@ import java.time.LocalDateTime
  * @property timestamp When it happened (UTC).
  * @property title Short text for display: first line of the commit message, issue title or build name.
  * @property actor Name of who caused the event; `null` if unknown.
+ * @property actorId Git signature of the developer (VCS) or key of the account (ITS, CI) who caused the
+ *   event; `null` if unknown.
  * @property modules Top-level directories the event touched.
  * @property relatedEntityKeys Keys of the entities correlated with this event.
  * @property webUrl Link to the entity on its platform; `null` if unknown.
@@ -35,6 +37,7 @@ data class NarrativeEventDto(
     val timestamp: LocalDateTime,
     val title: String,
     val actor: String?,
+    val actorId: String?,
     val modules: List<String>,
     val relatedEntityKeys: List<String>,
     val webUrl: String?,

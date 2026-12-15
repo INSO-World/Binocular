@@ -22,6 +22,7 @@ import java.time.LocalDateTime
  *     timestamp = LocalDateTime.of(2025, 3, 14, 10, 30),
  *     message = "#431: Add resolver\n\nDetails ...",
  *     author = "Jane Doe",
+ *     authorId = "Jane Doe <jane@example.com>",
  *     parentCount = 1,
  *     filePaths = listOf("binocular-backend-new/web/src/main/kotlin/Resolver.kt"),
  *     issueNumbers = listOf(431),
@@ -33,6 +34,8 @@ import java.time.LocalDateTime
  * @property timestamp When the commit was made (UTC).
  * @property message The full commit message.
  * @property author Display name of the commit author, or `null` if unknown.
+ * @property authorId Git signature of the commit author, which identifies developers in Binocular, or
+ *   `null` if unknown.
  * @property parentCount Number of parent commits; two or more for a merge.
  * @property filePaths Repository-relative paths of the files changed by the commit.
  * @property issueNumbers Platform numbers of the issues the commit is linked to.
@@ -44,6 +47,7 @@ data class CommitActivity(
     val timestamp: LocalDateTime,
     val message: String,
     val author: String?,
+    val authorId: String?,
     val parentCount: Int,
     val filePaths: List<String>,
     val issueNumbers: List<Int>,

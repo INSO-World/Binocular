@@ -47,6 +47,7 @@ internal class NarrativeControllerWebTest : BaseIntegrationTest() {
                                 timestamp
                                 title
                                 actor
+                                actorId
                                 modules
                                 relatedEntityKeys
                                 webUrl
@@ -83,6 +84,7 @@ internal class NarrativeControllerWebTest : BaseIntegrationTest() {
                 { assertThat(segments.sumOf { it.get("buildsFailed").asInt() }).isEqualTo(1) },
                 { assertThat(segments.last().get("summary").asText()).contains("commit") },
                 { assertThat(commit.get("source").asText()).isEqualTo("VCS") },
+                { assertThat(commit.get("actorId").isNull).isFalse() },
                 { assertThat(commit.get("relatedEntityKeys").map { it.asText() }).contains("ITS:101", "CI:1") },
                 { assertThat(build.get("type").asText()).isEqualTo("BUILD_SUCCEEDED") },
                 { assertThat(build.get("relatedEntityKeys").map { it.asText() }).containsExactly("VCS:$commitSha") },

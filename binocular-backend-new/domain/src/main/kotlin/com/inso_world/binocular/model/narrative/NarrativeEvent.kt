@@ -16,6 +16,10 @@ import java.time.LocalDateTime
  * - [relatedEntities] lists the entities this event is correlated with, e.g. the issues a commit refers to
  *   or the commit a build ran for. Related entities may have their events in other segments.
  * - [id] is unique within a narrative because an entity produces at most one event per [type].
+ * - [actorId] identifies who caused the event in the mined data: the git signature of the developer for
+ *   VCS events, as developers are identified throughout Binocular, and the key of the platform account
+ *   for ITS and CI events. Clients use it to match events against their own list of developers; [actor]
+ *   is only meant for display and may be ambiguous.
  *
  * ## Value Semantics
  * - This is a **data class** with value-based equality over all constructor properties.
@@ -37,6 +41,7 @@ import java.time.LocalDateTime
  *     timestamp = LocalDateTime.of(2025, 3, 14, 10, 30),
  *     title = "#431: Add resolver",
  *     actor = "Jane Doe",
+ *     actorId = "Jane Doe <jane@example.com>",
  *     modules = listOf("binocular-backend-new/web"),
  *     relatedEntities = listOf(NarrativeEntityRef(NarrativeSource.ITS, "431")),
  * )
@@ -48,6 +53,8 @@ import java.time.LocalDateTime
  * @property timestamp When the event happened (UTC, like all timestamps of the mined data).
  * @property title Short human-readable description, e.g. the first line of a commit message or an issue title.
  * @property actor Display name of who caused the event, or `null` if unknown.
+ * @property actorId Git signature of the developer (VCS) or key of the account (ITS, CI) who caused the
+ *   event, or `null` if unknown.
  * @property modules Paths of the modules affected by the event; empty if not applicable or unknown.
  * @property relatedEntities Entities this event is correlated with; must not contain [entity].
  * @property webUrl Link to the event on the hosting platform, or `null` if unknown.
@@ -62,6 +69,7 @@ data class NarrativeEvent(
     val timestamp: LocalDateTime,
     val title: String,
     val actor: String? = null,
+    val actorId: String? = null,
     val modules: List<String> = emptyList(),
     val relatedEntities: List<NarrativeEntityRef> = emptyList(),
     val webUrl: String? = null,

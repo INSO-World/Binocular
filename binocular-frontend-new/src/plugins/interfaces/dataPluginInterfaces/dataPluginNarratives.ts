@@ -59,6 +59,11 @@ export interface DataPluginNarrativeEvent {
   title: string;
   /** name of who caused the event, null if unknown */
   actor: string | null;
+  /**
+   * id of who caused the event, null if unknown: the git signature of the developer for VCS events, the id of the account for ITS
+   * and CI events. Matches `user.gitSignature` and `user.account.id` of Binocular's author list.
+   */
+  actorId: string | null;
   /** top-level directories the event touched, `(root)` for files in the repository root */
   modules: string[];
   /** keys of the entities this event is correlated with */

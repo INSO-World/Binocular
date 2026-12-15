@@ -21,6 +21,7 @@ const event = {
   timestamp: '2025-03-07T07:40:24.000Z',
   title: 'Add resolver',
   actor: 'Jane Doe',
+  actorId: 'Jane Doe <jane@example.com>',
   modules: ['web'],
   relatedEntityKeys: ['ITS:283'],
   webUrl: null,

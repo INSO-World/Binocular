@@ -6,6 +6,11 @@ import type {
   DataPluginNarrativeSegment,
 } from '../../../../interfaces/dataPluginInterfaces/dataPluginNarratives.ts';
 
+// Actor ids of the testers: the git signature of their mocked user for VCS events, the id of their mocked account otherwise,
+// see users.ts and accounts.ts
+const signatures: Record<string, string> = { 'Tester One': 'tester@github.com', 'Tester Two': 'tester2@github.com' };
+const accountIds: Record<string, string> = { 'Tester One': '1', 'Tester Two': '2' };
+
 // Mocked history in chronological order: activity in June and August 2024, none in July.
 const events: DataPluginNarrativeEvent[] = [
   event('ISSUE_OPENED', '1', '2024-06-01T10:00:00.000Z', 'Set up project', 'Tester Two', ['(root)', 'src'], ['VCS:a1']),
@@ -58,6 +63,7 @@ function event(
     timestamp,
     title,
     actor,
+    actorId: actor === null ? null : (source === 'VCS' ? signatures : accountIds)[actor],
     modules,
     relatedEntityKeys,
     webUrl: null,

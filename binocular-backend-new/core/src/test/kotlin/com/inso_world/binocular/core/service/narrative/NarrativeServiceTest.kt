@@ -53,13 +53,23 @@ internal class NarrativeServiceTest : BaseUnitTest() {
         parentCount: Int = 1,
         filePaths: List<String> = emptyList(),
         issueNumbers: List<Int> = emptyList(),
-    ) = CommitActivity(sha, timestamp, message, author, parentCount, filePaths, issueNumbers, webUrl = null)
+    ) = CommitActivity(
+        sha,
+        timestamp,
+        message,
+        author,
+        authorId = "Jane Doe <jane@example.com>",
+        parentCount,
+        filePaths,
+        issueNumbers,
+        webUrl = null
+    )
 
     private fun issue(
         number: Int,
         createdAt: LocalDateTime = friday,
         closedAt: LocalDateTime? = null,
-    ) = IssueActivity(number, "issue $number", createdAt, closedAt, author = "Jane Doe", webUrl = null)
+    ) = IssueActivity(number, "issue $number", createdAt, closedAt, author = "Jane Doe", authorId = "account-1", webUrl = null)
 
     private fun build(
         id: String,
@@ -67,7 +77,7 @@ internal class NarrativeServiceTest : BaseUnitTest() {
         status: String? = "success",
         title: String? = "build $id",
         commitShas: List<String> = emptyList(),
-    ) = BuildActivity(id, status, timestamp, title, actor = "janedoe", commitShas = commitShas, webUrl = null)
+    ) = BuildActivity(id, status, timestamp, title, actor = "janedoe", actorId = "account-1", commitShas = commitShas, webUrl = null)
 
     private fun compose(
         commits: List<CommitActivity> = emptyList(),
@@ -109,6 +119,7 @@ internal class NarrativeServiceTest : BaseUnitTest() {
             assertAll(
                 { assertThat(events.withId("COMMIT:a1").title).isEqualTo("Add resolver") },
                 { assertThat(events.withId("COMMIT:a1").actor).isEqualTo("Jane Doe") },
+                { assertThat(events.withId("COMMIT:a1").actorId).isEqualTo("Jane Doe <jane@example.com>") },
                 { assertThat(events.withId("MERGE:b2").type).isEqualTo(NarrativeEventType.MERGE) },
             )
         }
@@ -135,7 +146,9 @@ internal class NarrativeServiceTest : BaseUnitTest() {
             assertAll(
                 { assertThat(events.map { it.id }).containsExactly("ISSUE_OPENED:431", "ISSUE_CLOSED:431") },
                 { assertThat(events[0].actor).isEqualTo("Jane Doe") },
+                { assertThat(events[0].actorId).isEqualTo("account-1") },
                 { assertThat(events[1].actor).isNull() },
+                { assertThat(events[1].actorId).isNull() },
                 { assertThat(events[1].timestamp).isEqualTo(friday.plusDays(2)) },
                 { assertThat(events[1].title).isEqualTo("issue 431") },
             )
@@ -196,6 +209,7 @@ internal class NarrativeServiceTest : BaseUnitTest() {
                 { assertThat(events.withId("ISSUE_OPENED:431").webUrl).isEqualTo("https://example.org/issues/431") },
                 { assertThat(events.withId("BUILD_SUCCEEDED:982").title).isEqualTo("build 982") },
                 { assertThat(events.withId("BUILD_SUCCEEDED:982").actor).isEqualTo("janedoe") },
+                { assertThat(events.withId("BUILD_SUCCEEDED:982").actorId).isEqualTo("account-1") },
                 { assertThat(events.withId("BUILD_SUCCEEDED:982").webUrl).isEqualTo("https://example.org/runs/982") },
             )
         }

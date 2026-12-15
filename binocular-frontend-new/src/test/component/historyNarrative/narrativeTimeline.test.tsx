@@ -7,13 +7,20 @@ import type {
 } from '../../../plugins/interfaces/dataPluginInterfaces/dataPluginNarratives.ts';
 import { useState } from 'react';
 import { NarrativeTimeline } from '../../../plugins/visualizationPlugins/narrative/historyNarrative/src/chart/narrativeTimeline.tsx';
-import { noFilter } from '../../../plugins/visualizationPlugins/narrative/historyNarrative/src/utilities/filter.ts';
+import {
+  allEventTypes,
+  type AuthorSelection,
+  noFilter,
+} from '../../../plugins/visualizationPlugins/narrative/historyNarrative/src/utilities/filter.ts';
 
-// Keeps the filter state like chart.tsx does
-const Timeline = (props: { segments: DataPluginNarrativeSegment[] }) => {
+// Keeps the filter state like chart.tsx does, the authors come from the global author list
+const Timeline = (props: { segments: DataPluginNarrativeSegment[]; authors?: AuthorSelection | null }) => {
   const [filter, setFilter] = useState(noFilter);
-  return <NarrativeTimeline segments={props.segments} filter={filter} onFilterChange={setFilter} />;
+  return <NarrativeTimeline segments={props.segments} filter={filter} authors={props.authors ?? null} onFilterChange={setFilter} />;
 };
+
+// Only Bob is chosen in the Authors tab
+const onlyBob: AuthorSelection = { signatures: new Set(['Bob <bob@example.com>']), accountIds: new Set(['account-bob']) };
 
 function event(overrides: Partial<DataPluginNarrativeEvent>): DataPluginNarrativeEvent {
   return {
@@ -24,6 +31,7 @@ function event(overrides: Partial<DataPluginNarrativeEvent>): DataPluginNarrativ
     timestamp: '2024-06-05T10:00:00.000Z',
     title: 'Add parser',
     actor: 'Alice',
+    actorId: 'Alice <alice@example.com>',
     modules: ['src'],
     relatedEntityKeys: [],
     webUrl: null,
@@ -59,6 +67,7 @@ const issueOpened = event({
   timestamp: '2024-06-03T09:00:00.000Z',
   title: 'Parser crashes',
   actor: 'Bob',
+  actorId: 'account-bob',
   relatedEntityKeys: ['VCS:a1'],
 });
 const commit = event({ relatedEntityKeys: ['ITS:1'] });
@@ -69,6 +78,8 @@ const issueClosed = event({
   entityKey: 'ITS:1',
   timestamp: '2024-08-02T09:00:00.000Z',
   title: 'Parser crashes',
+  actor: null,
+  actorId: null,
   relatedEntityKeys: ['VCS:a1'],
 });
 
@@ -91,7 +102,6 @@ const august = segment({
   events: [issueClosed],
 });
 
-const chooseBob = () => fireEvent.click(within(screen.getByRole('list', { name: 'Persons' })).getByLabelText(/Bob/));
 const cardOf = (period: string) => screen.getAllByTestId('narrativeSegment').find((card) => card.firstChild?.textContent === period)!;
 const details = () => screen.queryByRole('region', { name: 'Segment details' });
 
@@ -213,11 +223,10 @@ describe('NarrativeTimeline', () => {
     expect(details()).toBeNull();
   });
 
-  it('C41.12 narrows bars, actors and details to the chosen person and says how many events are shown', () => {
-    render(<Timeline segments={[june, july, august]} />);
+  it('C41.12 narrows bars, actors and details to the chosen authors and says how many events are shown', () => {
+    render(<Timeline segments={[june, july, august]} authors={onlyBob} />);
 
-    chooseBob();
-
+    expect(screen.getByText('Authors filtered')).toBeInTheDocument();
     const juneCard = cardOf('June 2024');
     expect(within(juneCard).getByText('1 issues opened')).toBeInTheDocument();
     expect(within(juneCard).getByText('0 commits')).toBeInTheDocument();
@@ -231,15 +240,14 @@ describe('NarrativeTimeline', () => {
     expect(details()).toHaveTextContent('1 of 2 events shown.');
   });
 
-  it('C41.13 mutes segments without matching events, keeps quiet ones as they are, and shows all again on reset', () => {
-    render(<Timeline segments={[june, july, august]} />);
-    chooseBob();
+  it('C41.13 mutes segments without matching events, keeps quiet ones as they are, and shows all again with all authors', () => {
+    const { rerender } = render(<Timeline segments={[june, july, august]} authors={onlyBob} />);
 
     expect(cardOf('August 2024')).toHaveTextContent('No matching events.');
     expect(cardOf('August 2024')).not.toHaveAttribute('role');
     expect(cardOf('July 2024')).toHaveTextContent('No activity.');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
+    rerender(<Timeline segments={[june, july, august]} authors={null} />);
     expect(cardOf('August 2024')).toHaveTextContent('One issue closed.');
     expect(screen.queryByText(/events shown/)).toBeNull();
   });
@@ -253,11 +261,11 @@ describe('NarrativeTimeline', () => {
     expect(cardOf('June 2024')).toHaveTextContent('2 of 2 events shown.');
   });
 
-  it('C41.15 closes the details when the filter removes all events of the selected segment', () => {
-    render(<Timeline segments={[june, july, august]} />);
+  it('C41.15 closes the details when the authors chosen remove all events of the selected segment', () => {
+    const { rerender } = render(<Timeline segments={[june, july, august]} />);
     fireEvent.click(cardOf('August 2024'));
 
-    chooseBob();
+    rerender(<Timeline segments={[june, july, august]} authors={onlyBob} />);
 
     expect(details()).toBeNull();
   });
@@ -265,12 +273,28 @@ describe('NarrativeTimeline', () => {
   it('C41.16 shows the segments as filtered by the filter it is given and reports changes of it', () => {
     const onFilterChange = vi.fn();
     render(
-      <NarrativeTimeline segments={[june, july, august]} filter={{ ...noFilter, persons: ['Bob'] }} onFilterChange={onFilterChange} />,
+      <NarrativeTimeline
+        segments={[june, july, august]}
+        filter={{ ...noFilter, types: allEventTypes.filter((type) => type !== 'ISSUE_OPENED') }}
+        authors={null}
+        onFilterChange={onFilterChange}
+      />,
     );
 
     expect(cardOf('June 2024')).toHaveTextContent('1 of 2 events shown.');
 
     fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
     expect(onFilterChange).toHaveBeenCalledWith(noFilter);
+  });
+
+  it('C41.17 keeps the authors chosen in the Authors tab when its own filters are reset', () => {
+    render(<Timeline segments={[june, july, august]} authors={onlyBob} />);
+
+    fireEvent.click(within(screen.getByRole('list', { name: 'Legend' })).getByRole('button', { name: 'Issues opened' }));
+    expect(cardOf('June 2024')).toHaveTextContent('No matching events.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
+    expect(cardOf('June 2024')).toHaveTextContent('1 of 2 events shown.');
+    expect(cardOf('August 2024')).toHaveTextContent('No matching events.');
   });
 });

@@ -54,6 +54,7 @@ internal class NarrativeInfrastructurePortImpl(
                 timestamp: ts,
                 message: c.message,
                 author: author == null ? null : TRIM(SPLIT(author.gitSignature, "<")[0]),
+                authorId: author == null ? null : author.gitSignature,
                 parentCount: LENGTH(FOR e IN `commits-commits` FILTER e._from == c._id RETURN 1),
                 filePaths: (
                   FOR e IN `commits-files` FILTER e._from == c._id
@@ -83,7 +84,7 @@ internal class NarrativeInfrastructurePortImpl(
                 closedAt: closed,
                 author: FIRST(
                   FOR e IN `issues-accounts` FILTER e._from == i._id AND e.role == "author"
-                    LET a = DOCUMENT(e._to) FILTER a != null RETURN LENGTH(a.name) > 0 ? a.name : a.login
+                    LET a = DOCUMENT(e._to) FILTER a != null RETURN { name: LENGTH(a.name) > 0 ? a.name : a.login, id: a._key }
                 ),
                 webUrl: i.webUrl
               }"""
@@ -99,6 +100,7 @@ internal class NarrativeInfrastructurePortImpl(
                 timestamp: ts,
                 title: b.tag,
                 actor: LENGTH(account.name) > 0 ? account.name : (b.userFullName != null ? b.userFullName : b.user),
+                actorId: account._key,
                 commitShas: (
                   FOR e IN `commits-builds` FILTER e._to == b._id
                     LET c = DOCUMENT(e._from) FILTER c != null RETURN c.sha
@@ -110,8 +112,9 @@ internal class NarrativeInfrastructurePortImpl(
     /**
      * Finds the commits of the period with one query.
      *
-     * The author name is the part of the developer's git signature before the e-mail address. A commit
-     * is linked to its parents through `commits-commits` edges pointing from child to parent.
+     * The author name is the part of the developer's git signature before the e-mail address, the author
+     * id the whole git signature. A commit is linked to its parents through `commits-commits` edges
+     * pointing from child to parent.
      */
     override fun findCommitActivities(
         since: LocalDateTime?,
@@ -123,6 +126,7 @@ internal class NarrativeInfrastructurePortImpl(
                 timestamp = toLocalDateTime(row["timestamp"]),
                 message = row["message"] as? String ?: "",
                 author = row["author"] as? String,
+                authorId = row["authorId"] as? String,
                 parentCount = (row["parentCount"] as Number).toInt(),
                 filePaths = strings(row["filePaths"]),
                 issueNumbers = (row["issueNumbers"] as? List<*>).orEmpty().filterIsInstance<Number>().map { it.toInt() },
@@ -134,7 +138,8 @@ internal class NarrativeInfrastructurePortImpl(
      * Finds the issues opened or closed in the period with one query.
      *
      * The author is the account linked with the role `author`; its name is used and, if the account has
-     * no name or an empty one, its login. Issues without a platform number are skipped.
+     * no name or an empty one, its login, together with the account's key. Issues without a platform
+     * number are skipped.
      */
     override fun findIssueActivities(
         since: LocalDateTime?,
@@ -146,7 +151,8 @@ internal class NarrativeInfrastructurePortImpl(
                 title = row["title"] as? String ?: "",
                 createdAt = toLocalDateTime(row["createdAt"]),
                 closedAt = row["closedAt"]?.let { toLocalDateTime(it) },
-                author = row["author"] as? String,
+                author = (row["author"] as? Map<*, *>)?.get("name") as? String,
+                authorId = (row["author"] as? Map<*, *>)?.get("id") as? String,
                 webUrl = row["webUrl"] as? String,
             )
         }
@@ -156,7 +162,7 @@ internal class NarrativeInfrastructurePortImpl(
      *
      * The build is identified by its document key. The actor is the name of the account whose login
      * triggered the build, so that a person carries the same name on builds and issues; without such an
-     * account it is the user name reported by the CI platform.
+     * account it is the user name reported by the CI platform and the actor id is `null`.
      */
     override fun findBuildActivities(
         since: LocalDateTime?,
@@ -169,6 +175,7 @@ internal class NarrativeInfrastructurePortImpl(
                 timestamp = toLocalDateTime(row["timestamp"]),
                 title = row["title"] as? String,
                 actor = row["actor"] as? String,
+                actorId = row["actorId"] as? String,
                 commitShas = strings(row["commitShas"]),
                 webUrl = row["webUrl"] as? String,
             )

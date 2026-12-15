@@ -44,6 +44,7 @@ export default class Narratives implements DataPluginNarratives {
               timestamp
               title
               actor
+              actorId
               modules
               relatedEntityKeys
               webUrl
@@ -88,6 +89,7 @@ function convertToDataPluginNarrativeEvent(event: DataPluginNarrativeEvent): Dat
     timestamp: event.timestamp,
     title: event.title,
     actor: event.actor,
+    actorId: event.actorId,
     modules: event.modules,
     relatedEntityKeys: event.relatedEntityKeys,
     webUrl: event.webUrl,

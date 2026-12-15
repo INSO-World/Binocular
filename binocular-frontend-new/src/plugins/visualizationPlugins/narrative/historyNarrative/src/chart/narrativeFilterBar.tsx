@@ -3,11 +3,12 @@ import { type FilterOption, isFilterActive, type NarrativeFilter, noFilter } fro
 import { eventTypeStyles } from '../utilities/utilities.ts';
 
 /**
- * Filters of the narrative: the legend doubles as switch for the event types, two dropdowns choose persons and modules.
+ * Filters of the narrative: the legend doubles as switch for the event types, a dropdown chooses modules.
+ * Authors are chosen in Binocular's global author list; the bar only says when they narrow down the events.
  */
 export const NarrativeFilterBar = (props: {
   filter: NarrativeFilter;
-  persons: FilterOption[];
+  authorsFiltered: boolean;
   modules: FilterOption[];
   onChange: (filter: NarrativeFilter) => void;
 }) => {
@@ -19,19 +20,18 @@ export const NarrativeFilterBar = (props: {
 
   return (
     <div className={'flex flex-wrap items-center gap-x-3 gap-y-1 px-2 pt-1'}>
-      {/* Dropdowns first, so that their lists open into the tile and not over its right edge */}
-      <FilterDropdown
-        label={'Persons'}
-        options={props.persons}
-        selected={props.filter.persons}
-        onChange={(persons) => props.onChange({ ...props.filter, persons })}
-      />
+      {/* Dropdown first, so that its list opens into the tile and not over its right edge */}
       <FilterDropdown
         label={'Modules'}
         options={props.modules}
         selected={props.filter.modules}
         onChange={(modules) => props.onChange({ ...props.filter, modules })}
       />
+      {props.authorsFiltered && (
+        <span className={'badge badge-accent badge-sm'} title={'Only events of the authors chosen in the Authors tab are shown'}>
+          Authors filtered
+        </span>
+      )}
       {isFilterActive(props.filter) && (
         <button className={'btn btn-ghost btn-xs'} onClick={() => props.onChange(noFilter)}>
           Reset filters

@@ -27,10 +27,11 @@ export const Help = () => (
 
     <h3>Filters</h3>
     <p>
-      Click an event type in the legend to hide or show its events. The Persons and Modules lists show only the events caused by the chosen
-      persons or touching the chosen modules; without a choice nothing is filtered. A person can appear under several names, e.g. with their
-      name in commits and their login in builds, so choose all of them. The bars, key figures, top module and most active persons follow the
-      filter, while the summary always describes the whole segment. Reset filters shows all events again.
+      Click an event type in the legend to hide or show its events. The Modules list shows only the events touching the chosen modules;
+      without a choice nothing is filtered. Whose events are shown is chosen in the Authors tab, for all visualizations at once. Commits and
+      merges belong to the chosen developers, issues and builds to the accounts assigned to them there; events of other accounts and closed
+      issues, whose closer is unknown, are hidden while authors are filtered. The bars, key figures, top module and most active persons
+      follow the filters, while the summary always describes the whole segment. Reset filters shows all event types and modules again.
     </p>
 
     <h3>Parameters</h3>

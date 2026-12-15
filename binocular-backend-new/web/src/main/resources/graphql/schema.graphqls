@@ -527,6 +527,8 @@ type NarrativeEvent {
   title: String!
   "Name of who caused the event; null if unknown"
   actor: String
+  "Git signature of the developer (VCS) or key of the account (ITS, CI) who caused the event; null if unknown"
+  actorId: String
   "Top-level directories the event touched; (root) for files in the repository root"
   modules: [String!]!
   "Keys of the entities correlated with this event by a stored link or temporal proximity"

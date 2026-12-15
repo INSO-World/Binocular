@@ -21,6 +21,7 @@ import java.time.LocalDateTime
  *     createdAt = LocalDateTime.of(2025, 3, 3, 9, 0),
  *     closedAt = LocalDateTime.of(2025, 3, 20, 16, 45),
  *     author = "Jane Doe",
+ *     authorId = "815",
  *     webUrl = "https://example.com/issues/431",
  * )
  * ```
@@ -30,6 +31,7 @@ import java.time.LocalDateTime
  * @property createdAt When the issue was opened (UTC).
  * @property closedAt When the issue was closed (UTC), or `null` if it is still open.
  * @property author Display name of who opened the issue, or `null` if unknown.
+ * @property authorId Key of the account that opened the issue, or `null` if unknown.
  * @property webUrl Link to the issue on the hosting platform, or `null` if unknown.
  * @see NarrativeInfrastructurePort.findIssueActivities
  */
@@ -39,5 +41,6 @@ data class IssueActivity(
     val createdAt: LocalDateTime,
     val closedAt: LocalDateTime?,
     val author: String?,
+    val authorId: String?,
     val webUrl: String?,
 )
