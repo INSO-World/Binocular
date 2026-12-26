@@ -9,7 +9,7 @@ export interface FileTreeNode {
   fullPath?: string;
   /** Full paths of all parent folders, closest first. */
   parentPaths?: string[];
-  /** Number of lines. Only set for files, 0 for deleted files. */
+  /** Number of lines, see `getNewSize`. Only set for files, 0 for deleted files. */
   size?: number;
   /** Number of the contributor, starting at 1. */
   contributor?: number;
@@ -26,7 +26,7 @@ export interface FileTreeNode {
  * Builds one complete file tree per commit and numbers the contributors in the order of their first commit.
  * The commits have to be sorted from oldest to newest.
  */
-export function buildFileTreeHistory(commits: Pick<CommitWithFileChanges, 'signature' | 'files'>[]) {
+export function buildFileTreeHistory(commits: Pick<CommitWithFileChanges, 'signature' | 'files' | 'parents'>[]) {
   const fileTreeHistory: FileTreeNode[] = [];
   const contributors = new Map<string, number>();
   let fileTree: FileTreeNode = {};
@@ -43,14 +43,15 @@ export function buildFileTreeHistory(commits: Pick<CommitWithFileChanges, 'signa
 
 export function applyCommit(
   fileTree: FileTreeNode,
-  commit: Pick<CommitWithFileChanges, 'files'>,
+  commit: Pick<CommitWithFileChanges, 'files' | 'parents'>,
   commitIndex: number,
   contributor: number,
 ): FileTreeNode {
   fileTree = structuredClone(fileTree);
+  const isMerge = (commit.parents ?? []).length > 1;
   for (const file of commit.files.data) {
     const path = file.file.path.split('/');
-    modifyFile(fileTree, path, file, commitIndex, contributor);
+    modifyFile(fileTree, path, file, isMerge, commitIndex, contributor);
   }
   return fileTree;
 }
@@ -59,13 +60,14 @@ function modifyFile(
   fileTree: FileTreeNode,
   path: string[],
   file: CommitFileChange,
+  isMerge: boolean,
   commitIndex: number,
   contributor: number,
   prevPath = '',
   parentPaths: string[] = [],
 ) {
   if (path.length === 0) {
-    fileTree.size = file.lineCount;
+    fileTree.size = getNewSize(fileTree.size ?? 0, file, isMerge);
   } else {
     const fullPath = !prevPath ? path[0] : prevPath + '/' + path[0];
     if (!fileTree.children || !fileTree.childIndexMap) {
@@ -87,6 +89,24 @@ function modifyFile(
     // Add those two lines to highlight changes on directory level already, instead of file level only.
     // currentNode.contributor = contributor;
     // currentNode.changeIteration = commitIndex;
-    modifyFile(currentNode, path.slice(1), file, commitIndex, contributor, fullPath, [fullPath, ...parentPaths]);
+    modifyFile(currentNode, path.slice(1), file, isMerge, commitIndex, contributor, fullPath, [fullPath, ...parentPaths]);
   }
+}
+
+/**
+ * The line count is only available for added files. For all others, the size is computed from the added and deleted lines.
+ * A merge commit repeats the changes made on its branch, which are already counted. Only added and deleted files are taken from it.
+ *
+ * The result can differ from the real size, because the commits of parallel branches are applied one after the other.
+ */
+function getNewSize(oldSize: number, file: CommitFileChange, isMerge: boolean): number {
+  if (file.lineCount) {
+    return file.lineCount;
+  }
+  const { additions, deletions } = file.stats;
+  const isDeleted = additions === 0 && deletions >= oldSize;
+  if (isMerge && !isDeleted) {
+    return oldSize;
+  }
+  return Math.max(0, oldSize + additions - deletions);
 }

@@ -16,13 +16,24 @@ interface TreeNode {
   children?: TreeNode[];
 }
 
-/** Creates a commit from the changed paths and their line count after the commit (0 = deleted). */
-function commit(lineCounts: Record<string, number>) {
+/**
+ * Creates a commit from the changed paths: a number is the line count of an added file, a pair the added and deleted lines
+ * of a changed or deleted file. As in the Binocular backend, `lineCount` is only set for added files.
+ */
+function commit(changes: Record<string, number | [additions: number, deletions: number]>, parents = ['parent']) {
   return {
+    parents,
     files: {
-      data: Object.entries(lineCounts).map(([path, lineCount]) => ({ file: { path }, lineCount, stats: { additions: 0, deletions: 0 } })),
+      data: Object.entries(changes).map(([path, change]) => {
+        const [additions, deletions] = typeof change === 'number' ? [change, 0] : change;
+        return { file: { path }, lineCount: typeof change === 'number' ? change : 0, stats: { additions, deletions } };
+      }),
     },
   };
+}
+
+function mergeCommit(changes: Parameters<typeof commit>[0]) {
+  return commit(changes, ['main', 'branch']);
 }
 
 function findNode(tree: TreeNode, path: string): TreeNode | undefined {
@@ -90,11 +101,18 @@ describe('applyCommit', () => {
   describe('changed files', () => {
     it('updates the size of a changed file and keeps all others', () => {
       const first = applyCommit({}, commit({ 'src/a.ts': 10, 'src/b.ts': 20, 'README.md': 5 }), 0, ALICE);
-      const second = applyCommit(first, commit({ 'src/a.ts': 15 }), 1, ALICE);
+      const second = applyCommit(first, commit({ 'src/a.ts': [7, 2] }), 1, ALICE);
 
       expect(findNode(second, 'src/a.ts')?.size).toBe(15);
       expect(findNode(second, 'src/b.ts')?.size).toBe(20);
       expect(findNode(second, 'README.md')?.size).toBe(5);
+    });
+
+    it('never makes a file smaller than 0 lines', () => {
+      const first = applyCommit({}, commit({ 'a.ts': 10 }), 0, ALICE);
+      const second = applyCommit(first, commit({ 'a.ts': [0, 12] }), 1, ALICE);
+
+      expect(findNode(second, 'a.ts')?.size).toBe(0);
     });
 
     it('returns an equal tree for a commit without files', () => {
@@ -107,7 +125,7 @@ describe('applyCommit', () => {
       const first = applyCommit({}, commit({ 'src/a.ts': 10, 'src/b.ts': 20 }), 0, ALICE);
       const copyOfFirst = structuredClone(first);
 
-      applyCommit(first, commit({ 'src/a.ts': 99, 'src/b.ts': 0, 'src/new/c.ts': 1, 'README.md': 1 }), 1, BOB);
+      applyCommit(first, commit({ 'src/a.ts': [89, 0], 'src/b.ts': [0, 20], 'src/new/c.ts': 1, 'README.md': 1 }), 1, BOB);
 
       expect(first).toEqual(copyOfFirst);
     });
@@ -116,7 +134,7 @@ describe('applyCommit', () => {
   describe('deleted files', () => {
     it('keeps the node of a deleted file with size 0', () => {
       const first = applyCommit({}, commit({ 'src/a.ts': 10, 'src/b.ts': 20 }), 0, ALICE);
-      const second = applyCommit(first, commit({ 'src/a.ts': 0 }), 1, BOB);
+      const second = applyCommit(first, commit({ 'src/a.ts': [0, 10] }), 1, BOB);
 
       expect(childNames(findNode(second, 'src'))).toEqual(['a.ts', 'b.ts']);
       expect(findNode(second, 'src/a.ts')?.size).toBe(0);
@@ -124,11 +142,36 @@ describe('applyCommit', () => {
 
     it('reuses the node when a deleted file is added again', () => {
       const first = applyCommit({}, commit({ 'a.ts': 10 }), 0, ALICE);
-      const second = applyCommit(first, commit({ 'a.ts': 0 }), 1, BOB);
+      const second = applyCommit(first, commit({ 'a.ts': [0, 10] }), 1, BOB);
       const third = applyCommit(second, commit({ 'a.ts': 30 }), 2, BOB);
 
       expect(childNames(third)).toEqual(['a.ts']);
       expect(findNode(third, 'a.ts')?.size).toBe(30);
+    });
+  });
+
+  describe('merge commits', () => {
+    const beforeMerge = applyCommit({}, commit({ 'a.ts': 10, 'b.ts': 20 }), 0, ALICE);
+
+    it('does not count changes again that were already made on the branch', () => {
+      const onBranch = applyCommit(beforeMerge, commit({ 'a.ts': [5, 0], 'b.ts': [0, 3] }), 1, BOB);
+      const merged = applyCommit(onBranch, mergeCommit({ 'a.ts': [5, 0], 'b.ts': [0, 3] }), 2, ALICE);
+
+      expect(findNode(merged, 'a.ts')?.size).toBe(15);
+      expect(findNode(merged, 'b.ts')?.size).toBe(17);
+    });
+
+    it('uses the line count of added files', () => {
+      const onBranch = applyCommit(beforeMerge, commit({ 'new.ts': 30 }), 1, BOB);
+      const merged = applyCommit(onBranch, mergeCommit({ 'new.ts': 32 }), 2, ALICE);
+
+      expect(findNode(merged, 'new.ts')?.size).toBe(32);
+    });
+
+    it('removes the lines of deleted files', () => {
+      const merged = applyCommit(beforeMerge, mergeCommit({ 'a.ts': [0, 10] }), 1, ALICE);
+
+      expect(findNode(merged, 'a.ts')?.size).toBe(0);
     });
   });
 
@@ -156,14 +199,14 @@ describe('applyCommit', () => {
     // `it.fails` expects the test to fail. Once the bug is fixed, it reports an error and `.fails` has to be removed.
     it.fails('assigns a changed file to the last contributor', () => {
       const first = applyCommit({}, commit({ 'src/a.ts': 10 }), 0, ALICE);
-      const second = applyCommit(first, commit({ 'src/a.ts': 15 }), 1, BOB);
+      const second = applyCommit(first, commit({ 'src/a.ts': [7, 2] }), 1, BOB);
 
       expect(findNode(second, 'src/a.ts')).toMatchObject({ contributor: BOB, changeIteration: 1 });
     });
 
     it('keeps the contributor of an existing folder when a file in it changes', () => {
       const first = applyCommit({}, commit({ 'src/a.ts': 10 }), 0, ALICE);
-      const second = applyCommit(first, commit({ 'src/a.ts': 15 }), 1, BOB);
+      const second = applyCommit(first, commit({ 'src/a.ts': [7, 2] }), 1, BOB);
 
       expect(findNode(second, 'src')).toMatchObject({ contributor: ALICE, changeIteration: 0 });
     });
@@ -174,7 +217,7 @@ describe('buildFileTreeHistory', () => {
   const history = buildFileTreeHistory([
     { signature: 'alice', ...commit({ 'a.ts': 10 }) },
     { signature: 'bob', ...commit({ 'b.ts': 20 }) },
-    { signature: 'alice', ...commit({ 'a.ts': 15, 'c.ts': 5 }) },
+    { signature: 'alice', ...commit({ 'a.ts': [7, 2], 'c.ts': 5 }) },
   ]);
 
   it('returns the complete file tree after each commit', () => {
