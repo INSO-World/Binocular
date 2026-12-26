@@ -88,6 +88,13 @@ describe('applyCommit', () => {
       expect(findNode(tree, 'index.ts')?.size).toBe(3);
     });
 
+    it('supports names that every JavaScript object has as a property', () => {
+      const tree = applyCommit({}, commit({ constructor: 1, 'toString/valueOf.ts': 2 }), 0, ALICE);
+
+      expect(findNode(tree, 'constructor')?.size).toBe(1);
+      expect(findNode(tree, 'toString/valueOf.ts')?.size).toBe(2);
+    });
+
     it('appends new nodes after the existing ones', () => {
       // The chart connects arcs of two commits by their position, so existing nodes must not change their order.
       const first = applyCommit({}, commit({ 'src/m.ts': 1, 'src/z.ts': 1 }), 0, ALICE);
@@ -162,6 +169,36 @@ describe('applyCommit', () => {
 
       applyCommit(first, commit({ 'src/a.ts': [89, 0], 'src/b.ts': [0, 20], 'src/new/c.ts': 1, 'README.md': 1 }), 1, BOB);
 
+      expect(first).toEqual(copyOfFirst);
+    });
+  });
+
+  describe('shared nodes', () => {
+    const first = applyCommit({}, commit({ 'src/chart/a.ts': 10, 'src/chart/b.ts': 20, 'src/saga/c.ts': 5, 'docs/d.md': 5 }), 0, ALICE);
+
+    it('shares unchanged files and folders with the tree of the previous commit', () => {
+      // Without this, a long history needs several GB of memory.
+      const second = applyCommit(first, commit({ 'src/chart/a.ts': [5, 0] }), 1, ALICE);
+
+      expect(findNode(second, 'docs')).toBe(findNode(first, 'docs'));
+      expect(findNode(second, 'src/saga')).toBe(findNode(first, 'src/saga'));
+      expect(findNode(second, 'src/chart/b.ts')).toBe(findNode(first, 'src/chart/b.ts'));
+    });
+
+    it('copies the changed file and its folders', () => {
+      const second = applyCommit(first, commit({ 'src/chart/a.ts': [5, 0] }), 1, ALICE);
+
+      for (const path of ['src', 'src/chart', 'src/chart/a.ts']) {
+        expect(findNode(second, path)).not.toBe(findNode(first, path));
+      }
+      expect(findNode(first, 'src/chart/a.ts')?.size).toBe(10);
+    });
+
+    it('does not modify the tree of the previous commit when a merge sets exact sizes', () => {
+      const copyOfFirst = structuredClone(first);
+      const second = applyCommit(first, mergeCommit({}), 1, ALICE, new Map([['src/chart/a.ts', 12]]));
+
+      expect(findNode(second, 'src/chart/a.ts')?.size).toBe(12);
       expect(first).toEqual(copyOfFirst);
     });
   });
