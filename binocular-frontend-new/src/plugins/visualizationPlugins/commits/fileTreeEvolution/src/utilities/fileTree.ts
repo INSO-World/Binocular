@@ -13,7 +13,7 @@ export interface FileTreeNode {
   parentPaths?: string[];
   /** Number of lines, see `getNewSize`. Only set for files, 0 for deleted files. */
   size?: number;
-  /** Number of the contributor, starting at 1. */
+  /** Number of the contributor, starting at 1: for files the last one, for folders the one who created it. */
   contributor?: number;
   /** Index of the commit that created the node. */
   creationIteration?: number;
@@ -108,6 +108,11 @@ function modifyFile(
 ) {
   if (path.length === 0) {
     fileTree.size = getNewSize(fileTree.size ?? 0, file, isMerge);
+    // A merge lists all changes of its branch again, but they were not made by the person merging.
+    if (!isMerge) {
+      fileTree.contributor = contributor;
+      fileTree.changeIteration = commitIndex;
+    }
   } else {
     const fullPath = !prevPath ? path[0] : prevPath + '/' + path[0];
     let currentNode = getEditableChild(fileTree, path[0], copies);
@@ -124,9 +129,6 @@ function modifyFile(
       fileTree.children ??= [];
       fileTree.children.push(currentNode);
     }
-    // Add those two lines to highlight changes on directory level already, instead of file level only.
-    // currentNode.contributor = contributor;
-    // currentNode.changeIteration = commitIndex;
     modifyFile(currentNode, path.slice(1), file, isMerge, commitIndex, contributor, copies, fullPath, [fullPath, ...parentPaths]);
   }
 }

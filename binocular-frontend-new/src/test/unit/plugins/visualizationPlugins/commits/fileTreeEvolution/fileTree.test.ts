@@ -267,13 +267,26 @@ describe('applyCommit', () => {
       expect(findNode(second, 'src/a.ts')).toMatchObject({ contributor: ALICE, changeIteration: 0 });
     });
 
-    // Known bug: the contributor is only set when a node is created, so changed files keep the first one.
-    // `it.fails` expects the test to fail. Once the bug is fixed, it reports an error and `.fails` has to be removed.
-    it.fails('assigns a changed file to the last contributor', () => {
+    it('assigns a changed file to the last contributor', () => {
       const first = applyCommit({}, commit({ 'src/a.ts': 10 }), 0, ALICE);
       const second = applyCommit(first, commit({ 'src/a.ts': [7, 2] }), 1, BOB);
 
       expect(findNode(second, 'src/a.ts')).toMatchObject({ contributor: BOB, changeIteration: 1 });
+    });
+
+    it('keeps the contributor of files that are changed by a merge', () => {
+      // A merge lists all changes of its branch again. They were made by the authors of the branch, not by the person merging.
+      const first = applyCommit({}, commit({ 'src/a.ts': 10 }), 0, ALICE);
+      const second = applyCommit(first, mergeCommit({ 'src/a.ts': [7, 2] }), 1, BOB, new Map([['src/a.ts', 15]]));
+
+      expect(findNode(second, 'src/a.ts')).toMatchObject({ size: 15, contributor: ALICE, changeIteration: 0 });
+    });
+
+    it('assigns files that are new in a merge to its author', () => {
+      const first = applyCommit({}, commit({ 'src/a.ts': 10 }), 0, ALICE);
+      const second = applyCommit(first, mergeCommit({ 'src/b.ts': 20 }), 1, BOB);
+
+      expect(findNode(second, 'src/b.ts')).toMatchObject({ contributor: BOB, changeIteration: 1 });
     });
 
     it('keeps the contributor of an existing folder when a file in it changes', () => {
