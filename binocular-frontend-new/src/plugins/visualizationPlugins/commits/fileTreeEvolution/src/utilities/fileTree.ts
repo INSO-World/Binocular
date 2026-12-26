@@ -1,4 +1,5 @@
 import type { CommitFileChange, CommitWithFileChanges } from '../../../../../interfaces/dataPluginInterfaces/dataPluginCommits';
+import { createExactSizeTracker, getNewSize } from './fileSizes';
 
 /**
  * A folder or file in the tree of one commit. The root only has `children` and `childIndexMap`.
@@ -24,18 +25,22 @@ export interface FileTreeNode {
 
 /**
  * Builds one complete file tree per commit and numbers the contributors in the order of their first commit.
- * The commits have to be sorted from oldest to newest.
+ * The commits have to be sorted from oldest to newest, parents first (`sortCommits`).
+ *
+ * Commits of parallel branches are applied one after the other, so the sizes can be inaccurate while branches are open.
+ * Every merge sets the exact sizes of the merged files, so they are correct again once everything is merged.
  */
-export function buildFileTreeHistory(commits: Pick<CommitWithFileChanges, 'signature' | 'files' | 'parents'>[]) {
+export function buildFileTreeHistory(commits: Pick<CommitWithFileChanges, 'sha' | 'signature' | 'files' | 'parents'>[]) {
   const fileTreeHistory: FileTreeNode[] = [];
   const contributors = new Map<string, number>();
+  const getExactSizes = createExactSizeTracker(commits);
   let fileTree: FileTreeNode = {};
   for (let i = 0; i < commits.length; i++) {
     const commit = commits[i];
     if (!contributors.has(commit.signature!)) {
       contributors.set(commit.signature!, contributors.size + 1);
     }
-    fileTree = applyCommit(fileTree, commit, i, contributors.get(commit.signature!)!);
+    fileTree = applyCommit(fileTree, commit, i, contributors.get(commit.signature!)!, getExactSizes(commit));
     fileTreeHistory.push(fileTree);
   }
   return { fileTreeHistory, contributors };
@@ -46,6 +51,7 @@ export function applyCommit(
   commit: Pick<CommitWithFileChanges, 'files' | 'parents'>,
   commitIndex: number,
   contributor: number,
+  exactSizes = new Map<string, number>(),
 ): FileTreeNode {
   fileTree = structuredClone(fileTree);
   const isMerge = (commit.parents ?? []).length > 1;
@@ -53,7 +59,21 @@ export function applyCommit(
     const path = file.file.path.split('/');
     modifyFile(fileTree, path, file, isMerge, commitIndex, contributor);
   }
+  for (const [path, size] of exactSizes) {
+    const node = findNode(fileTree, path.split('/'));
+    if (node) {
+      node.size = size;
+    }
+  }
   return fileTree;
+}
+
+function findNode(fileTree: FileTreeNode, path: string[]): FileTreeNode | undefined {
+  let node: FileTreeNode | undefined = fileTree;
+  for (const name of path) {
+    node = node?.children?.[node.childIndexMap![name]];
+  }
+  return node;
 }
 
 function modifyFile(
@@ -91,25 +111,4 @@ function modifyFile(
     // currentNode.changeIteration = commitIndex;
     modifyFile(currentNode, path.slice(1), file, isMerge, commitIndex, contributor, fullPath, [fullPath, ...parentPaths]);
   }
-}
-
-/**
- * Computes the size from the added and deleted lines. The line count only serves to recognize added files, where all lines are new.
- * It is not used as the size of changed files, because on parallel branches it would make the size jump back and forth.
- * A merge commit repeats the changes made on its branch, which are already counted. Only added and deleted files are taken from it.
- *
- * The result can differ from the real size, because the commits of parallel branches are applied one after the other.
- */
-function getNewSize(oldSize: number, file: CommitFileChange, isMerge: boolean): number {
-  const { additions, deletions } = file.stats;
-  const isAdded = additions > 0 && deletions === 0 && additions === file.lineCount;
-  if (isAdded) {
-    // Not added to the old size: the same file can be added on two branches.
-    return additions;
-  }
-  const isDeleted = additions === 0 && deletions >= oldSize;
-  if (isMerge && !isDeleted) {
-    return oldSize;
-  }
-  return Math.max(0, oldSize + additions - deletions);
 }

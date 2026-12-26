@@ -2,6 +2,7 @@ import { call, put, select, takeLatest } from 'redux-saga/effects';
 import type { DataPlugin } from '../../../../../interfaces/dataPlugin.ts';
 import type { CommitWithFileChanges } from '../../../../../interfaces/dataPluginInterfaces/dataPluginCommits.ts';
 import { DataState, setCommits, setDataState, setDateRange, type FileTreeEvolutionState } from '../reducer';
+import { sortCommits } from '../utilities/sortCommits.ts';
 
 export default function* (dataConnection: DataPlugin) {
   // The dashboard dispatches REFRESH, the chart sets the date range. If a new request comes in while one is running, only the new one counts.
@@ -18,8 +19,7 @@ function* fetchFileTreeEvolutionData(dataConnection: DataPlugin) {
       state.plugin.dateRange.to,
     );
     // The file trees are built commit by commit, so the oldest commit has to come first.
-    const oldestFirst = [...commits].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-    yield put(setCommits(oldestFirst));
+    yield put(setCommits(sortCommits(commits)));
     yield put(setDataState(DataState.COMPLETE));
   } catch (error) {
     console.error('Error while loading the commits for File Tree Evolution:', error);

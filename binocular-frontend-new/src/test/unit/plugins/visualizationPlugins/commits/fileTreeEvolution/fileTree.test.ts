@@ -269,6 +269,67 @@ describe('buildFileTreeHistory', () => {
     expect(findNode(history.fileTreeHistory[2], 'c.ts')).toMatchObject({ contributor: 1, changeIteration: 2 });
   });
 
+  describe('parallel branches', () => {
+    // main:   base ------------- merge1 ---- merge2
+    // a:        +---- a ---------+             |
+    // b:        +---------- b -----------------+
+    const base = { sha: 'base', ...commit({ 'a.ts': 10 }, []) };
+    const historyOf = (...commits: Parameters<typeof buildFileTreeHistory>[0]) => buildFileTreeHistory([base, ...commits]).fileTreeHistory;
+    const sizesOf = (path: string, trees: TreeNode[]) => trees.map((tree) => findNode(tree, path)?.size);
+
+    it('sets the exact size when a conflict is resolved in a merge', () => {
+      const trees = historyOf(
+        { sha: 'a', ...commit({ 'new.ts': 100 }, ['base']) },
+        { sha: 'b', ...commit({ 'new.ts': 50 }, ['base']) },
+        { sha: 'merge1', ...commit({ 'new.ts': 100 }, ['base', 'a']) },
+        { sha: 'merge2', ...commit({ 'new.ts': [40, 10] }, ['merge1', 'b']) },
+      );
+
+      expect(sizesOf('new.ts', trees)).toEqual([undefined, 100, 50, 100, 130]);
+    });
+
+    it('sets the exact size of a file that a merge does not list, because it keeps the version of the first parent', () => {
+      const trees = historyOf(
+        { sha: 'a', ...commit({ 'a.ts': [5, 0] }, ['base']) },
+        { sha: 'b', ...commit({ 'a.ts': [7, 0] }, ['base']) },
+        { sha: 'merge', ...commit({}, ['a', 'b']) },
+      );
+
+      expect(sizesOf('a.ts', trees)).toEqual([10, 15, 22, 15]);
+    });
+
+    it('recognizes parallel changes that lead to the same size', () => {
+      const trees = historyOf(
+        { sha: 'a', ...commit({ 'a.ts': [5, 0] }, ['base']) },
+        { sha: 'b', ...commit({ 'a.ts': [5, 0] }, ['base']) },
+        { sha: 'merge', ...commit({}, ['a', 'b']) },
+      );
+
+      expect(sizesOf('a.ts', trees)).toEqual([10, 15, 20, 15]);
+    });
+
+    it('counts the changes of a branch once if there are no parallel changes', () => {
+      const trees = historyOf(
+        { sha: 'a1', ...commit({ 'a.ts': [5, 0] }, ['base']) },
+        { sha: 'a2', ...commit({ 'a.ts': [0, 3] }, ['a1']) },
+        { sha: 'merge', ...commit({ 'a.ts': [2, 0] }, ['base', 'a2']) },
+        { sha: 'after', ...commit({ 'a.ts': [1, 0] }, ['merge']) },
+      );
+
+      expect(sizesOf('a.ts', trees)).toEqual([10, 15, 12, 12, 13]);
+    });
+
+    it('does not correct sizes if a part of the history is missing', () => {
+      const trees = historyOf(
+        { sha: 'a', ...commit({ 'a.ts': [5, 0] }, ['base']) },
+        { sha: 'merge', ...commit({ 'a.ts': [5, 0] }, ['not loaded', 'a']) },
+        { sha: 'after', ...commit({ 'a.ts': [1, 0] }, ['merge']) },
+      );
+
+      expect(sizesOf('a.ts', trees)).toEqual([10, 15, 15, 16]);
+    });
+  });
+
   it('returns no trees if there are no commits', () => {
     expect(buildFileTreeHistory([]).fileTreeHistory).toEqual([]);
   });
