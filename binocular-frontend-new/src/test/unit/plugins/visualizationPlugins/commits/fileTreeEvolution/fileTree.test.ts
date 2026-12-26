@@ -108,6 +108,41 @@ describe('applyCommit', () => {
       expect(findNode(second, 'README.md')?.size).toBe(5);
     });
 
+    it('ignores the line count of a changed file', () => {
+      // On parallel branches, the line count of a file belongs to its branch. Using it would make the size jump back and forth.
+      const first = applyCommit({}, commit({ 'a.ts': 10 }), 0, ALICE);
+      const change = { file: { path: 'a.ts' }, lineCount: 99, stats: { additions: 7, deletions: 2 } };
+      const second = applyCommit(first, { files: { data: [change] } }, 1, ALICE);
+
+      expect(findNode(second, 'a.ts')?.size).toBe(15);
+    });
+
+    it('does not count a file twice that is added on two branches', () => {
+      const first = applyCommit({}, commit({ 'a.ts': 10 }), 0, ALICE);
+      const second = applyCommit(first, commit({ 'a.ts': 12 }), 1, BOB);
+
+      expect(findNode(second, 'a.ts')?.size).toBe(12);
+    });
+
+    it('works without line counts', () => {
+      const change = (additions: number, deletions: number) => ({
+        files: { data: [{ file: { path: 'a.ts' }, stats: { additions, deletions } }] },
+      });
+      const first = applyCommit({}, change(10, 0), 0, ALICE);
+      const second = applyCommit(first, change(7, 2), 1, ALICE);
+
+      expect(findNode(first, 'a.ts')?.size).toBe(10);
+      expect(findNode(second, 'a.ts')?.size).toBe(15);
+    });
+
+    it('keeps the size if no lines are reported as changed', () => {
+      // e.g. a changed image
+      const first = applyCommit({}, commit({ 'logo.png': 10 }), 0, ALICE);
+      const second = applyCommit(first, commit({ 'logo.png': [0, 0] }), 1, ALICE);
+
+      expect(findNode(second, 'logo.png')?.size).toBe(10);
+    });
+
     it('never makes a file smaller than 0 lines', () => {
       const first = applyCommit({}, commit({ 'a.ts': 10 }), 0, ALICE);
       const second = applyCommit(first, commit({ 'a.ts': [0, 12] }), 1, ALICE);
