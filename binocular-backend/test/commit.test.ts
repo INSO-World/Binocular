@@ -71,6 +71,48 @@ describe('commit', function () {
       expect(dbCommitsCollectionData[1].message).to.equal('Commit2\n');
       expect(dbCommitsCollectionData[2].message).to.equal('Commit3\n');
     });
+
+    it('should store the order of the parents of a merge commit', async function () {
+      const repo = await fake.repository();
+      ctx.targetPath = repo.path;
+
+      const urlProvider = new GitHubUrlProvider(repo);
+      urlProvider.configure({
+        url: 'https://test.com',
+        project: 'testProject',
+      });
+
+      //setup DB
+      await db.ensureDatabase('test', ctx);
+      await db.truncate();
+      await Commit.ensureCollection();
+      await CommitCommitConnection.ensureCollection();
+      await CommitUserConnection.ensureCollection();
+      await User.ensureCollection();
+
+      for (const message of ['Commit1', 'Commit2', 'Merge']) {
+        await fake.file(repo, 'test.js', message);
+        await helpers.commit(repo, ['test.js'], bob, message);
+      }
+      const [first, second, merge] = await repo.listAllCommits();
+      merge.commit.parent = [second.oid, first.oid];
+
+      for (const commit of [first, second, merge]) {
+        await Commit.persist(repo, commit, urlProvider);
+      }
+
+      const parents = await (await db.query(
+        `FOR parent, edge IN OUTBOUND (FOR c IN commits FILTER c.sha == @sha RETURN c)[0] \`commits-commits\`
+          SORT edge.parentIndex
+          RETURN { sha: parent.sha, parentIndex: edge.parentIndex }`,
+        { sha: merge.oid },
+      ))!.all();
+
+      expect(parents).to.deep.equal([
+        { sha: second.oid, parentIndex: 0 },
+        { sha: first.oid, parentIndex: 1 },
+      ]);
+    });
   });
 
   describe('#processTree', function () {

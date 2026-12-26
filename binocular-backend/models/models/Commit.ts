@@ -94,7 +94,7 @@ class Commit extends Model<CommitDataType> {
       { isNew: true },
     );
     await Promise.all(
-      parents.split(',').map((parentSha) => {
+      parents.split(',').map((parentSha, parentIndex) => {
         if (parentSha === '') {
           return;
         }
@@ -102,7 +102,7 @@ class Commit extends Model<CommitDataType> {
           if (parentCommit === null) {
             return;
           }
-          return CommitCommitConnection.connect({}, { from: commit, to: parentCommit });
+          return CommitCommitConnection.connect({ parentIndex }, { from: commit, to: parentCommit });
         });
       }),
     );

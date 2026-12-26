@@ -55,13 +55,14 @@ module.exports = new gql.GraphQLObjectType({
       },
       parents: {
         type: new gql.GraphQLList(gql.GraphQLString),
-        description: 'Parents of the commit',
+        description: 'Parents of the commit, in the order stored in git',
         resolve(commit) {
           return db
             ._query(
               aql`
             FOR c, edge
             IN OUTBOUND ${commit} ${commitsToCommits}
+            SORT edge.parentIndex
             RETURN c.sha`
             )
             .toArray();

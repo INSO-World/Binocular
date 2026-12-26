@@ -290,6 +290,7 @@ Tracks parent-child relationships between commits.
 |----------------|--------|--------------------------------------------|
 | `_from`        | string | internal ArangoDB key of the parent commit |
 | `_to`          | string | internal ArangoDB key of the child commit  |
+| `parentIndex`  | number | position in the child's list of parents. The changes of a merge commit refer to its first parent (0) |
 
 ### commits-files
 
