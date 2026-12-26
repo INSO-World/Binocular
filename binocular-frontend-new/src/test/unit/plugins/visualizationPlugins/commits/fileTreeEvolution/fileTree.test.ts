@@ -20,7 +20,7 @@ interface TreeNode {
 function commit(lineCounts: Record<string, number>) {
   return {
     files: {
-      data: Object.entries(lineCounts).map(([path, lineCount]) => ({ file: { path }, lineCount })),
+      data: Object.entries(lineCounts).map(([path, lineCount]) => ({ file: { path }, lineCount, stats: { additions: 0, deletions: 0 } })),
     },
   };
 }
