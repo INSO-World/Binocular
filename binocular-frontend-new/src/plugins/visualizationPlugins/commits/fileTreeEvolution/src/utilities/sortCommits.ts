@@ -6,6 +6,7 @@ import type { CommitWithFileChanges } from '../../../../../interfaces/dataPlugin
  */
 export function sortCommits(commits: CommitWithFileChanges[]): CommitWithFileChanges[] {
   const commitsBySha = new Map(commits.map((commit) => [commit.sha, commit]));
+  // A Set keeps the order in which the commits are added.
   const sorted = new Set<CommitWithFileChanges>();
   const byDate = [...commits].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
   for (const commit of byDate) {
