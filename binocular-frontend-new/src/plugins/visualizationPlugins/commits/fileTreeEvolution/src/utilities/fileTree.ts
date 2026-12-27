@@ -115,9 +115,9 @@ function modifyFile(
     }
   } else {
     const fullPath = !prevPath ? path[0] : prevPath + '/' + path[0];
-    let currentNode = getEditableChild(node, path[0], copies);
-    if (!currentNode) {
-      currentNode = {
+    let child = getEditableChild(node, path[0], copies);
+    if (!child) {
+      child = {
         name: path[0],
         creationIteration: commitIndex,
         fullPath: fullPath,
@@ -125,10 +125,10 @@ function modifyFile(
         contributor: contributor,
         changeIteration: commitIndex,
       };
-      copies.add(currentNode);
+      copies.add(child);
       node.children ??= [];
-      node.children.push(currentNode);
+      node.children.push(child);
     }
-    modifyFile(currentNode, path.slice(1), file, isMerge, commitIndex, contributor, copies, fullPath, [fullPath, ...parentPaths]);
+    modifyFile(child, path.slice(1), file, isMerge, commitIndex, contributor, copies, fullPath, [fullPath, ...parentPaths]);
   }
 }
