@@ -13,8 +13,8 @@ export interface FileTreeNode {
   parentPaths?: string[];
   /** Number of lines, see `getNewSize`. Only set for files, 0 for deleted files. */
   size?: number;
-  /** Number of the contributor, starting at 1: for files the last one, for folders the one who created it. */
-  contributor?: number;
+  /** Git signature of the contributor: for files the last one, for folders the one who created it. */
+  contributor?: string;
   /** Index of the commit that created the node. */
   creationIteration?: number;
   /** Index of the commit the contributor color belongs to. The color fades out from there. */
@@ -23,26 +23,22 @@ export interface FileTreeNode {
 }
 
 /**
- * Builds one complete file tree per commit and numbers the contributors in the order of their first commit.
+ * Builds one complete file tree per commit.
  * The commits have to be sorted from oldest to newest, parents first (`sortCommits`).
  *
  * Commits of parallel branches are applied one after the other, so the sizes can be inaccurate while branches are open.
  * Every merge sets the exact sizes of the merged files, so they are correct again once everything is merged.
  */
-export function buildFileTreeHistory(commits: Pick<CommitWithFileChanges, 'sha' | 'signature' | 'files' | 'parents'>[]) {
+export function buildFileTreeHistory(commits: Pick<CommitWithFileChanges, 'sha' | 'signature' | 'files' | 'parents'>[]): FileTreeNode[] {
   const fileTreeHistory: FileTreeNode[] = [];
-  const contributors = new Map<string, number>();
   const getExactSizes = createExactSizeTracker(commits);
   let fileTree: FileTreeNode = {};
   for (let i = 0; i < commits.length; i++) {
     const commit = commits[i];
-    if (!contributors.has(commit.signature!)) {
-      contributors.set(commit.signature!, contributors.size + 1);
-    }
-    fileTree = applyCommit(fileTree, commit, i, contributors.get(commit.signature!)!, getExactSizes(commit));
+    fileTree = applyCommit(fileTree, commit, i, commit.signature, getExactSizes(commit));
     fileTreeHistory.push(fileTree);
   }
-  return { fileTreeHistory, contributors };
+  return fileTreeHistory;
 }
 
 /**
@@ -53,7 +49,7 @@ export function applyCommit(
   fileTree: FileTreeNode,
   commit: Pick<CommitWithFileChanges, 'files' | 'parents'>,
   commitIndex: number,
-  contributor: number,
+  contributor: string | undefined,
   exactSizes = new Map<string, number>(),
 ): FileTreeNode {
   const copies = new Set<FileTreeNode>();
@@ -101,7 +97,7 @@ function modifyFile(
   file: CommitFileChange,
   isMerge: boolean,
   commitIndex: number,
-  contributor: number,
+  contributor: string | undefined,
   copies: Set<FileTreeNode>,
   prevPath = '',
   parentPaths: string[] = [],

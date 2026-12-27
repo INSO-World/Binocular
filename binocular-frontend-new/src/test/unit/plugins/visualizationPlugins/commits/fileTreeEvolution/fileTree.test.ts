@@ -4,14 +4,14 @@ import {
   buildFileTreeHistory,
 } from '../../../../../../plugins/visualizationPlugins/commits/fileTreeEvolution/src/utilities/fileTree';
 
-const ALICE = 1;
-const BOB = 2;
+const ALICE = 'Alice <alice@example.com>';
+const BOB = 'Bob <bob@example.com>';
 
 interface TreeNode {
   name?: string;
   fullPath?: string;
   size?: number;
-  contributor?: number;
+  contributor?: string;
   changeIteration?: number;
   children?: TreeNode[];
 }
@@ -300,23 +300,19 @@ describe('applyCommit', () => {
 
 describe('buildFileTreeHistory', () => {
   const history = buildFileTreeHistory([
-    { signature: 'alice', ...commit({ 'a.ts': 10 }) },
-    { signature: 'bob', ...commit({ 'b.ts': 20 }) },
-    { signature: 'alice', ...commit({ 'a.ts': [7, 2], 'c.ts': 5 }) },
+    { signature: ALICE, ...commit({ 'a.ts': 10 }) },
+    { signature: BOB, ...commit({ 'b.ts': 20 }) },
+    { signature: ALICE, ...commit({ 'a.ts': [7, 2], 'c.ts': 5 }) },
   ]);
 
   it('returns the complete file tree after each commit', () => {
-    expect(history.fileTreeHistory.map(childNames)).toEqual([['a.ts'], ['a.ts', 'b.ts'], ['a.ts', 'b.ts', 'c.ts']]);
-    expect(history.fileTreeHistory.map((tree) => findNode(tree, 'a.ts')?.size)).toEqual([10, 10, 15]);
+    expect(history.map(childNames)).toEqual([['a.ts'], ['a.ts', 'b.ts'], ['a.ts', 'b.ts', 'c.ts']]);
+    expect(history.map((tree) => findNode(tree, 'a.ts')?.size)).toEqual([10, 10, 15]);
   });
 
-  it('numbers the contributors in the order of their first commit, starting at 1', () => {
-    expect([...history.contributors]).toEqual([
-      ['alice', 1],
-      ['bob', 2],
-    ]);
-    expect(findNode(history.fileTreeHistory[2], 'b.ts')).toMatchObject({ contributor: 2, changeIteration: 1 });
-    expect(findNode(history.fileTreeHistory[2], 'c.ts')).toMatchObject({ contributor: 1, changeIteration: 2 });
+  it('assigns every file to the author of the commit', () => {
+    expect(findNode(history[2], 'b.ts')).toMatchObject({ contributor: BOB, changeIteration: 1 });
+    expect(findNode(history[2], 'c.ts')).toMatchObject({ contributor: ALICE, changeIteration: 2 });
   });
 
   describe('parallel branches', () => {
@@ -324,7 +320,7 @@ describe('buildFileTreeHistory', () => {
     // a:        +---- a ---------+             |
     // b:        +---------- b -----------------+
     const base = { sha: 'base', ...commit({ 'a.ts': 10 }, []) };
-    const historyOf = (...commits: Parameters<typeof buildFileTreeHistory>[0]) => buildFileTreeHistory([base, ...commits]).fileTreeHistory;
+    const historyOf = (...commits: Parameters<typeof buildFileTreeHistory>[0]) => buildFileTreeHistory([base, ...commits]);
     const sizesOf = (path: string, trees: TreeNode[]) => trees.map((tree) => findNode(tree, path)?.size);
 
     it('sets the exact size when a conflict is resolved in a merge', () => {
@@ -381,6 +377,6 @@ describe('buildFileTreeHistory', () => {
   });
 
   it('returns no trees if there are no commits', () => {
-    expect(buildFileTreeHistory([]).fileTreeHistory).toEqual([]);
+    expect(buildFileTreeHistory([])).toEqual([]);
   });
 });

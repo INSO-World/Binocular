@@ -8,7 +8,8 @@ interface SunburstProps {
   fileTreeHistory: FileTreeNode[];
   selectedCommit: number;
   animationDuration?: number;
-  contributors: Map<string, number>;
+  /** Color of each contributor by git signature. Changes by contributors without a color are not highlighted. */
+  contributorColors: Map<string, string>;
 }
 
 interface SunburstState {
@@ -24,7 +25,6 @@ interface SunburstSettings {
   variant: Variant;
   fullAngle: number;
   msBetweenIterations: number;
-  contributorColors: Record<number, string>;
   contributionVisibilityDuration: number;
   color: d3.ScaleSequential<string>;
 }
@@ -58,6 +58,8 @@ export default class Sunburst extends React.Component<SunburstProps, SunburstSta
     // Hovering also causes an update, but must not restart the animation.
     if (prevProps.selectedCommit !== this.props.selectedCommit || prevProps.fileTreeHistory !== this.props.fileTreeHistory) {
       this.update(this.props.fileTreeHistory[this.props.selectedCommit], this.props.selectedCommit);
+    } else if (prevProps.contributorColors !== this.props.contributorColors) {
+      this.updateColors(this.props.selectedCommit);
     }
   }
 
@@ -68,11 +70,6 @@ export default class Sunburst extends React.Component<SunburstProps, SunburstSta
     this.settings.margin = 1;
     this.settings.padding = 1;
 
-    this.settings.contributorColors = {};
-    const contributorCount = this.props.contributors.size;
-    for (let i = 0; i < contributorCount; i++) {
-      this.settings.contributorColors[i] = `hsl(${(i * 360) / contributorCount},100%,50%)`;
-    }
     this.settings.contributionVisibilityDuration = 10;
     this.settings.msBetweenIterations = this.props.animationDuration ?? 500;
     this.settings.variant = 'sunburst' as Variant;
@@ -113,11 +110,10 @@ export default class Sunburst extends React.Component<SunburstProps, SunburstSta
 
     const cell = this.svg.selectAll<SVGPathElement, ArcNode>('.fileArc').data(root.descendants());
 
-    cell
-      .enter()
-      .append('path')
-      .attr('class', 'fileArc')
-      .merge(cell)
+    const allCells = cell.enter().append('path').attr('class', 'fileArc').merge(cell);
+    const duration = iteration === 0 ? 0 : this.settings.msBetweenIterations;
+
+    allCells
       .on('mouseover', (_e, d) => {
         this.setState({
           selectedFile: d.data?.fullPath,
@@ -125,11 +121,17 @@ export default class Sunburst extends React.Component<SunburstProps, SunburstSta
       })
       .transition()
       .ease((t) => t)
-      .duration(iteration === 0 ? 0 : this.settings.msBetweenIterations)
+      .duration(duration)
       .attrTween('d', arcTweenFunction(this.settings.radius, this.settings.padding, this.prevAngleMap))
       .attr('id', (_d, i) => 'fileArc_' + i)
-      .attr('fill', (d) => this.getColor(d, iteration))
       .attr('fill-opacity', (d) => (d.depth === 0 ? 0 : 1));
+
+    // A transition of its own, so that `updateColors` can replace it without stopping the movement.
+    allCells
+      .transition('color')
+      .ease((t) => t)
+      .duration(duration)
+      .attr('fill', (d) => this.getColor(d, iteration));
 
     // this.svg.selectAll(".fileText").remove();
 
@@ -148,14 +150,22 @@ export default class Sunburst extends React.Component<SunburstProps, SunburstSta
     //   .text(d => d.x1 - d.x0 > 0.5 ? d.data.name : '')
   }
 
+  /** Applies changed contributor colors immediately, without redrawing the arcs. */
+  updateColors(iteration: number) {
+    this.svg
+      .selectAll<SVGPathElement, ArcNode>('.fileArc')
+      .interrupt('color')
+      .attr('fill', (d) => this.getColor(d, iteration));
+  }
+
   getColor(d: ArcNode, iteration: number) {
     const baseColor = this.settings.color((d.x1 + d.x0) / 2 / this.settings.fullAngle);
-    if (!d.data.contributor) {
+    const contributorColor = this.props.contributorColors.get(d.data.contributor ?? '');
+    if (!contributorColor) {
       return baseColor;
     }
-    const contributorBaseColor = this.settings.contributorColors[d.data.contributor];
     return d3.interpolate(
-      contributorBaseColor,
+      contributorColor,
       baseColor,
     )(Math.min(1, (iteration - d.data.changeIteration!) / this.settings.contributionVisibilityDuration));
   }

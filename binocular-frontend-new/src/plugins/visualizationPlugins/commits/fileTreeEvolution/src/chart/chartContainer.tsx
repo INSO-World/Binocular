@@ -4,6 +4,7 @@ import type { VisualizationPluginProperties } from '../../../../../interfaces/vi
 import type { CommitWithFileChanges } from '../../../../../interfaces/dataPluginInterfaces/dataPluginCommits.ts';
 import type { FileTreeEvolutionSettings } from '../settings/settings.tsx';
 import { DataState, setDateRange, type FileTreeEvolutionState } from '../reducer';
+import { getContributorColors } from '../utilities/contributorColors.ts';
 import { buildFileTreeHistory } from '../utilities/fileTree.ts';
 import FileTreeEvolution from './chart.tsx';
 
@@ -16,7 +17,9 @@ function ChartContainer(props: VisualizationPluginProperties<FileTreeEvolutionSe
   const commits = useSelector((state: { plugin: FileTreeEvolutionState }) => state.plugin.commits);
   const dataState = useSelector((state: { plugin: FileTreeEvolutionState }) => state.plugin.dataState);
 
-  const { fileTreeHistory, contributors } = useMemo(() => buildFileTreeHistory(commits), [commits]);
+  const fileTreeHistory = useMemo(() => buildFileTreeHistory(commits), [commits]);
+  // The dashboard passes no list until the authors are loaded.
+  const contributorColors = useMemo(() => getContributorColors(props.authorList ?? []), [props.authorList]);
 
   // Setting the date range also makes the saga load the commits.
   useEffect(() => {
@@ -28,7 +31,7 @@ function ChartContainer(props: VisualizationPluginProperties<FileTreeEvolutionSe
       {dataState === DataState.FETCHING && <span className="loading loading-spinner loading-lg text-primary"></span>}
       {(dataState === DataState.EMPTY || (dataState === DataState.COMPLETE && commits.length === 0)) && <div>No data</div>}
       {dataState === DataState.COMPLETE && commits.length > 0 && (
-        <FileTreeEvolution fileTreeHistory={fileTreeHistory} commits={commits} contributors={contributors} />
+        <FileTreeEvolution fileTreeHistory={fileTreeHistory} commits={commits} contributorColors={contributorColors} />
       )}
     </div>
   );

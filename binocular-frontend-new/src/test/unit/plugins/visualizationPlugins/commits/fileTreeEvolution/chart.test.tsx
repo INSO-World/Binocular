@@ -11,7 +11,7 @@ function commit(message: string, paths: string[]) {
 }
 
 function renderChart(commits = [commit('first', ['a.ts']), commit('second', ['src/b.ts']), commit('third', ['src/c.ts'])]) {
-  return render(<FileTreeEvolution {...buildFileTreeHistory(commits)} commits={commits} />);
+  return render(<FileTreeEvolution fileTreeHistory={buildFileTreeHistory(commits)} commits={commits} contributorColors={new Map()} />);
 }
 
 function waitForCommits(count: number) {

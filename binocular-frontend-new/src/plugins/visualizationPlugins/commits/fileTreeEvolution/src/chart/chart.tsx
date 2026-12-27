@@ -13,8 +13,8 @@ interface FileTreeEvolutionProps {
   /** One complete file tree per commit, oldest first. Has at least one entry. */
   fileTreeHistory: FileTreeNode[];
   commits: CommitWithFileChanges[];
-  /** Number of each contributor by git signature, starting at 1. */
-  contributors: Map<string, number>;
+  /** Color of each contributor by git signature. */
+  contributorColors: Map<string, string>;
 }
 
 interface FileTreeEvolutionState {
@@ -92,7 +92,7 @@ export default class FileTreeEvolution extends React.Component<FileTreeEvolution
           fileTreeHistory={this.props.fileTreeHistory}
           selectedCommit={this.state.selectedCommit}
           animationDuration={MS_PER_COMMIT}
-          contributors={this.props.contributors}
+          contributorColors={this.props.contributorColors}
         />
       </div>
     );
