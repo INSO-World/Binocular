@@ -96,7 +96,7 @@ function getEditableChild(parent: FileTreeNode, name: string, copies: Set<FileTr
 }
 
 function modifyFile(
-  fileTree: FileTreeNode,
+  node: FileTreeNode,
   path: string[],
   file: CommitFileChange,
   isMerge: boolean,
@@ -107,15 +107,15 @@ function modifyFile(
   parentPaths: string[] = [],
 ) {
   if (path.length === 0) {
-    fileTree.size = getNewSize(fileTree.size ?? 0, file, isMerge);
+    node.size = getNewSize(node.size ?? 0, file, isMerge);
     // A merge lists all changes of its branch again, but they were not made by the person merging.
     if (!isMerge) {
-      fileTree.contributor = contributor;
-      fileTree.changeIteration = commitIndex;
+      node.contributor = contributor;
+      node.changeIteration = commitIndex;
     }
   } else {
     const fullPath = !prevPath ? path[0] : prevPath + '/' + path[0];
-    let currentNode = getEditableChild(fileTree, path[0], copies);
+    let currentNode = getEditableChild(node, path[0], copies);
     if (!currentNode) {
       currentNode = {
         name: path[0],
@@ -126,8 +126,8 @@ function modifyFile(
         changeIteration: commitIndex,
       };
       copies.add(currentNode);
-      fileTree.children ??= [];
-      fileTree.children.push(currentNode);
+      node.children ??= [];
+      node.children.push(currentNode);
     }
     modifyFile(currentNode, path.slice(1), file, isMerge, commitIndex, contributor, copies, fullPath, [fullPath, ...parentPaths]);
   }
